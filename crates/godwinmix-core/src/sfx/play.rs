@@ -3,9 +3,15 @@
 //!
 //! The buffers are stamped from the programme's running time when the pad
 //! is fired and pushed all at once; the appsrc's own thread feeds them to
-//! the mixer at their time. When the last one is out, the EOS probe tells
-//! the mixer loop, which takes the play out. Nothing here blocks: the probe
-//! only sends a message, and teardown runs on the mixer loop.
+//! the mixer at their time. The mixer loop takes the play out once the
+//! clip's length and the mixer's latency have passed: the EOS leaves the
+//! appsrc while the mixer still holds up to a second of it, so it is not
+//! the signal. Nothing here blocks a streaming thread.
+//!
+//! The appsrc says it can wait as long as asked (`max-latency` none). With
+//! its default it answered under a second, under the programme mixer's
+//! one second floor, and the mixer warned that it could not set its latency
+//! on every cycle the play was in it.
 
 use super::clip::Clip;
 use anyhow::{anyhow, Context, Result};
@@ -28,7 +34,6 @@ pub struct Target<'a> {
     pub mixer: &'a gst::Element,
     /// The programme's running time now.
     pub now: gst::ClockTime,
-    pub ended: Box<dyn Fn() + Send + Sync + 'static>,
 }
 
 impl Play {
@@ -41,6 +46,7 @@ impl Play {
             .is_live(true)
             .max_bytes(0)
             .build();
+        src.set_latency(gst::ClockTime::ZERO, gst::ClockTime::NONE);
         let pad = to.mixer.request_pad_simple("sink_%u").ok_or_else(|| anyhow!("the audio mixer gave no pad"))?;
         pad.set_property("volume", volume);
         let play = Play { info, src, mixer: to.mixer.clone(), pad };
@@ -55,13 +61,6 @@ impl Play {
         to.pipeline.add(&self.src).context("adding the pad's source")?;
         let out = self.src.static_pad("src").ok_or_else(|| anyhow!("appsrc has no src pad"))?;
         out.link(&self.pad).context("linking the pad's source to the mixer")?;
-        let ended = to.ended;
-        out.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
-            if matches!(info.event().map(|e| e.type_()), Some(gst::EventType::Eos)) {
-                ended();
-            }
-            gst::PadProbeReturn::Ok
-        });
         self.src.sync_state_with_parent().context("starting the pad's source")?;
         for b in &clip.buffers {
             let mut b = b.copy();

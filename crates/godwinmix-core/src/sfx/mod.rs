@@ -23,7 +23,7 @@ pub enum SfxCall {
     Stop { name: Option<String>, id: Option<String> },
     /// What is playing.
     List,
-    /// A play reached its end. Sent from a streaming thread.
+    /// A play has been heard to its end. Sent by the mixer's own timer.
     Ended(String),
 }
 
