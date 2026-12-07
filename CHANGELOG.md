@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+An operator can fire their own short sounds into the show from a pad, and a motion blur transition ships with the starter set as a template to copy.
+
+* The Audio panel has a sound pad under the bus desk. Import a wav, mp3, ogg, flac or m4a and it becomes a button with a label, a gain, and if wanted a bus and a key. A press plays it once into the programme mix or its bus, several can sound at once, and Stop all cuts them. The file is decoded once, off the streaming threads, into the programme's own format; a press adds one `appsrc` to the audio mixer for as long as it sounds, and nothing at all is in the pipeline while no pad plays. The pads live in `sfx/` in the library folder and stay with the install. Methods `sfx.list`, `sfx.import`, `sfx.set`, `sfx.remove`, `sfx.play` and `sfx.stop`, the same calls as `gmx ctl sfx` and the tools `list_sound_pads`, `import_sound_pad`, `set_sound_pad`, `remove_sound_pad`, `play_sound_pad` and `stop_sound_pad`. See docs/how-to/sound-pad.md.
+* `motion-blur` is a shader transition: the old scene smears and slides out while the new one comes in sharp. Its `angle` and `strength` are two lines in the shader, and a copy under a name starting with `motion-blur-` keeps its own values on a machine with no GPU too, because the software version reads them from the file. docs/how-to/transitions-from-packs.md shows how to make one.
+* docs/reference/sound-filters.md says plainly that a plugin cannot yet provide a filter, though the manifest takes one with `audio = "raw"`, and walks through writing a sound filter of your own as a built in type.
+* A pipeline warning in the log now carries GStreamer's detail beside its one line summary.
+
 ## 0.3.35 (2026-11-26)
 
 A show taking one program from a multicast multiplex comes back by itself after the sender's tables move, and the ingest plugin can deinterlace on the graphics card.
