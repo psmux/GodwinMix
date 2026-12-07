@@ -1,0 +1,30 @@
+/* The viewer's watch page. Plain on purpose: the operator's own stylesheet
+   from Settings loads after this one and can restyle any of it. */
+:root {
+  --watch-bg: #000;
+  --watch-fg: #f2f2f2;
+  --watch-accent: #3b82f6;
+  --watch-accent-fg: #fff;
+  --watch-radius: 8px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--watch-bg); color: var(--watch-fg); font: 16px/1.4 system-ui, sans-serif; }
+.watch { max-width: 1280px; margin: 0 auto; padding: env(safe-area-inset-top) 0 16px; }
+.watch-stage { position: relative; background: #000; }
+.watch-stage video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.watch-note { margin: 12px 16px; opacity: 0.8; }
+.watch-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; justify-content: center; }
+.watch-links[hidden] { display: none; }
+.watch-over { position: absolute; left: 0; right: 0; bottom: 56px; pointer-events: none; }
+.watch-over .watch-link { pointer-events: auto; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+.watch-link {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: var(--watch-radius);
+  background: var(--watch-accent);
+  color: var(--watch-accent-fg);
+  text-decoration: none;
+  font-weight: 600;
+}
+.watch-link:hover, .watch-link:focus-visible { filter: brightness(1.1); outline: 2px solid var(--watch-fg); outline-offset: 2px; }

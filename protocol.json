@@ -2181,6 +2181,14 @@
           },
           "type": "array"
         },
+        "links": {
+          "default": [],
+          "description": "Links its viewers can click on its watch page. Changed by\n`channel.link.*`.",
+          "items": {
+            "$ref": "#/$defs/ChannelLink"
+          },
+          "type": "array"
+        },
         "name": {
           "description": "What a person calls it.",
           "type": "string"
@@ -2722,6 +2730,162 @@
       "required": [
         "id",
         "key"
+      ],
+      "type": "object"
+    },
+    "ChannelLink": {
+      "description": "One link on a channel.",
+      "properties": {
+        "id": {
+          "description": "A slug made from the label, unique on its channel.",
+          "type": "string"
+        },
+        "label": {
+          "description": "What the button says: `Give online`, `Order of service`.",
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/LinkPlace",
+          "default": "below"
+        },
+        "shown": {
+          "description": "Whether viewers see it now.",
+          "type": "boolean"
+        },
+        "url": {
+          "description": "Where it goes. Always `http://` or `https://`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "url",
+        "shown"
+      ],
+      "type": "object"
+    },
+    "ChannelLinkAddRequest": {
+      "description": "`channel.link.add`.",
+      "properties": {
+        "id": {
+          "description": "The channel.",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkPlace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`below` the player (the default) or `over` it."
+        },
+        "shown": {
+          "description": "Shown to viewers straight away. True when left out.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "url": {
+          "description": "An `http://` or `https://` address.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "url"
+      ],
+      "type": "object"
+    },
+    "ChannelLinkRemoveRequest": {
+      "description": "`channel.link.remove`.",
+      "properties": {
+        "id": {
+          "description": "The channel.",
+          "type": "string"
+        },
+        "link": {
+          "description": "The link's id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "link"
+      ],
+      "type": "object"
+    },
+    "ChannelLinkSetRequest": {
+      "description": "`channel.link.set`: only what is named moves.",
+      "properties": {
+        "id": {
+          "description": "The channel.",
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "description": "The link's id, from `channel.link.list`.",
+          "type": "string"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkPlace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shown": {
+          "description": "Show it to viewers, or hide it, without forgetting it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "link"
+      ],
+      "type": "object"
+    },
+    "ChannelLinks": {
+      "description": "What `channel.link.*` answers: the channel's links, in the order a viewer\nsees them.",
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/ChannelLink"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "channel",
+        "links"
       ],
       "type": "object"
     },
@@ -9802,6 +9966,21 @@
         "event_queue"
       ],
       "type": "object"
+    },
+    "LinkPlace": {
+      "description": "Where on the watch page a link's button sits.",
+      "oneOf": [
+        {
+          "const": "below",
+          "description": "In a row under the player.",
+          "type": "string"
+        },
+        {
+          "const": "over",
+          "description": "Over the bottom of the picture.",
+          "type": "string"
+        }
+      ]
     },
     "Listener": {
       "description": "One listener a channel needs, and whether it is open now.",
@@ -18801,6 +18980,56 @@
       },
       "type": "object"
     },
+    "UiStyle": {
+      "description": "What `ui.style.get` and `ui.style.set` answer.",
+      "properties": {
+        "bytes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "css": {
+          "description": "The stylesheet as kept, empty when there is none.",
+          "type": "string"
+        },
+        "href": {
+          "description": "Where the page loads it from.",
+          "type": "string"
+        },
+        "max_bytes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "version": {
+          "description": "Changes each time it is set, so a page can ask for the new one past\nits cache: `/custom.css?v=<version>`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "css",
+        "bytes",
+        "max_bytes",
+        "href",
+        "version"
+      ],
+      "type": "object"
+    },
+    "UiStyleSetRequest": {
+      "description": "`ui.style.set`.",
+      "properties": {
+        "css": {
+          "description": "The whole stylesheet. An empty one puts the theme back as it was.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "css"
+      ],
+      "type": "object"
+    },
     "Update": {
       "description": "One record as it was and as it is.",
       "properties": {
@@ -21865,6 +22094,96 @@
       "scope": "admin",
       "since": "1",
       "summary": "Read one key of a channel back, to give it to an encoder again. Admin only; a list shows only the last four characters. Each read is logged with who asked, never with the key."
+    },
+    {
+      "destructive": false,
+      "idempotent": false,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "add_channel_link"
+      },
+      "mutating": true,
+      "name": "channel.link.add",
+      "params": {
+        "$ref": "#/$defs/ChannelLinkAddRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/channels/{id}/link/add"
+      },
+      "result": {
+        "$ref": "#/$defs/ChannelLinks"
+      },
+      "scope": "admin",
+      "since": "1",
+      "summary": "Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel."
+    },
+    {
+      "destructive": false,
+      "idempotent": true,
+      "mutating": false,
+      "name": "channel.link.list",
+      "params": {
+        "$ref": "#/$defs/IdRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/channels/{id}/link/list"
+      },
+      "result": {
+        "$ref": "#/$defs/ChannelLinks"
+      },
+      "scope": "read",
+      "since": "1",
+      "summary": "A channel's viewer links, shown or hidden, in the order a viewer sees them."
+    },
+    {
+      "destructive": true,
+      "idempotent": true,
+      "mutating": true,
+      "name": "channel.link.remove",
+      "params": {
+        "$ref": "#/$defs/ChannelLinkRemoveRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/channels/{id}/link/remove"
+      },
+      "result": {
+        "$ref": "#/$defs/ChannelLinks"
+      },
+      "scope": "admin",
+      "since": "1",
+      "summary": "Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead."
+    },
+    {
+      "destructive": false,
+      "idempotent": true,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "set_channel_link"
+      },
+      "mutating": true,
+      "name": "channel.link.set",
+      "params": {
+        "$ref": "#/$defs/ChannelLinkSetRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/channels/{id}/link"
+      },
+      "result": {
+        "$ref": "#/$defs/ChannelLinks"
+      },
+      "scope": "admin",
+      "since": "1",
+      "summary": "Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves."
     },
     {
       "destructive": false,
@@ -28223,6 +28542,60 @@
       "scope": "operate",
       "since": "1",
       "summary": "Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or the bare tool name when only one plugin has it."
+    },
+    {
+      "destructive": false,
+      "idempotent": true,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "profile": "search",
+        "readOnlyHint": true,
+        "tool": "get_ui_style"
+      },
+      "mutating": false,
+      "name": "ui.style.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "rest": {
+        "method": "GET",
+        "path": "/api/v1/ui/style/get"
+      },
+      "result": {
+        "$ref": "#/$defs/UiStyle"
+      },
+      "scope": "read",
+      "since": "1",
+      "summary": "The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none."
+    },
+    {
+      "destructive": false,
+      "idempotent": true,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "set_ui_style"
+      },
+      "mutating": true,
+      "name": "ui.style.set",
+      "params": {
+        "$ref": "#/$defs/UiStyleSetRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/ui/style/set"
+      },
+      "result": {
+        "$ref": "#/$defs/UiStyle"
+      },
+      "scope": "admin",
+      "since": "1",
+      "summary": "Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was."
     },
     {
       "destructive": false,

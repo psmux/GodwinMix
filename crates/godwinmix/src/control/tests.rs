@@ -262,6 +262,9 @@ fn the_table_matches_the_scopes_in_the_protocol_document() {
             // A channel removed forgets its keys, and a key taken back cannot
             // be given again: the next one is a different secret.
             "channel.key.remove",
+            // A viewer link removed is gone from the page of everyone
+            // watching, and repeating the call does not bring it back.
+            "channel.link.remove",
             "channel.remove",
             // Both rewrite the operator's configuration file, as preset.apply does.
             "config.reset",

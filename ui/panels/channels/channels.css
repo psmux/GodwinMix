@@ -414,3 +414,12 @@
 .chn-results li.bad { color: var(--warn); }
 .chn-typed { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; border: var(--border) solid var(--line); color: var(--dim); }
 .chn-topmore { padding: 6px 10px; border-radius: 8px; }
+
+/* Buttons on the viewer page, under the watch cards. */
+.chn-vlinks { display: flex; flex-direction: column; gap: 4px; }
+.chn-vlink, .chn-vlink-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chn-vlink.off .chn-vlink-label { opacity: 0.6; }
+.chn-vlink-url { flex: 1; min-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chn-vlink-add input { flex: 1; min-width: 8em; }
+.chn-viewer-page { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chn-viewer-page a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

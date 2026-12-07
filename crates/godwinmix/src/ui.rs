@@ -92,6 +92,11 @@ const ASSETS: &[(&str, &str)] = &[
     // The teleprompter: alone at /prompter/ for a phone, a tablet or the
     // monitor under the glass, and the desk panel that writes and drives it.
     ("prompter/index.html", include_str!("../../../ui/prompter/index.html")),
+    // A channel's watch page, alone at /watch/ for viewers.
+    ("watch/index.html", include_str!("../../../ui/watch/index.html")),
+    ("watch/watch.css", include_str!("../../../ui/watch/watch.css")),
+    ("watch/page.js", include_str!("../../../ui/watch/page.js")),
+    ("watch/links.js", include_str!("../../../ui/watch/links.js")),
     ("prompter/prompter.css", include_str!("../../../ui/prompter/prompter.css")),
     ("prompter/page.js", include_str!("../../../ui/prompter/page.js")),
     ("prompter/clock.js", include_str!("../../../ui/prompter/clock.js")),
@@ -222,6 +227,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("panels/channels/rows-model.js", include_str!("../../../ui/panels/channels/rows-model.js")),
     ("panels/channels/streams.js", include_str!("../../../ui/panels/channels/streams.js")),
     ("panels/channels/watch.js", include_str!("../../../ui/panels/channels/watch.js")),
+    ("panels/channels/viewer-links.js", include_str!("../../../ui/panels/channels/viewer-links.js")),
     ("panels/channels/ways.js", include_str!("../../../ui/panels/channels/ways.js")),
     ("panels/composer/canvas.js", include_str!("../../../ui/panels/composer/canvas.js")),
     ("panels/composer/catalogue.js", include_str!("../../../ui/panels/composer/catalogue.js")),
@@ -528,6 +534,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("shell/mixer-fields.js", include_str!("../../../ui/shell/mixer-fields.js")),
     ("shell/mixer-form.js", include_str!("../../../ui/shell/mixer-form.js")),
     ("shell/mixer-settings.js", include_str!("../../../ui/shell/mixer-settings.js")),
+    ("shell/custom-style.js", include_str!("../../../ui/shell/custom-style.js")),
     ("shell/folder-picker.js", include_str!("../../../ui/shell/folder-picker.js")),
     ("shell/meter.js", include_str!("../../../ui/shell/meter.js")),
     ("shell/modal.js", include_str!("../../../ui/shell/modal.js")),
@@ -631,6 +638,7 @@ const DEV_ASSETS: &[(&str, &str)] = &[
     ("test/store.html", include_str!("../../../ui/test/store.html")),
     ("test/source-files.js", include_str!("../../../ui/test/source-files.js")),
     ("test/mixer-settings.js", include_str!("../../../ui/test/mixer-settings.js")),
+    ("test/style-links.js", include_str!("../../../ui/test/style-links.js")),
     ("test/error-actions.js", include_str!("../../../ui/test/error-actions.js")),
     ("test/source-chooser.js", include_str!("../../../ui/test/source-chooser.js")),
     ("test/text-sources.js", include_str!("../../../ui/test/text-sources.js")),
@@ -803,6 +811,13 @@ where
         // The prompter page, the same way: its scripts sit beside it.
         .route("/prompter", get(|| async { axum::response::Redirect::permanent("prompter/") }))
         .route("/prompter/", get(|| async { asset("prompter/index.html") }))
+        // A channel's watch page for viewers: the player and the links the
+        // operator switched on. Its scripts sit beside it, as the prompter's do.
+        .route("/watch", get(|| async { axum::response::Redirect::permanent("watch/") }))
+        .route("/watch/", get(|| async { asset("watch/index.html") }))
+        // The operator's own stylesheet, loaded after the theme. Open like the
+        // themes are: it is the same for everyone and holds nothing secret.
+        .route("/custom.css", get(custom_css))
         .route("/plugins/index.json", get(plugin_index))
         .route("/plugins/{name}/ui/{*path}", get(plugin_file))
         // A preset's own theme, read out of the preset it was applied from, so
@@ -862,6 +877,17 @@ fn dev_asset(path: &'static str) -> Response {
 /// A preset names a theme its surface resolves, and a preset that ships its own
 /// stylesheet has it at `theme_css` in the manifest. Nothing else in a preset is
 /// served: this is a stylesheet route, not a file server.
+/// `ui.style.set`'s stylesheet, or an empty one when there is none, so the
+/// page's <link> never shows an error in the console.
+async fn custom_css() -> Response {
+    let css = tokio::task::spawn_blocking(crate::control::methods::ui_style::read_style).await;
+    match css {
+        Ok(Ok(style)) => with_headers("text/css; charset=utf-8", Body::from(style.css), "custom.css"),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e.message).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("reading the stylesheet stopped: {e}")).into_response(),
+    }
+}
+
 async fn preset_theme(UrlPath(name): UrlPath<String>) -> Response {
     if !legible_name(&name) {
         return (StatusCode::NOT_FOUND, "no such preset").into_response();
@@ -1597,6 +1623,8 @@ mod tests {
         // The prompter: /prompter/ loads page.js itself, and the Prompter
         // panel's entry fetches the panel the first time it is shown.
         reachable.extend(closure_of("prompter/page.js"));
+        // The viewer page: /watch/ loads page.js itself.
+        reachable.extend(closure_of("watch/page.js"));
         reachable.extend(closure_of("panels/prompter/panel.js"));
         // PTZ cameras and ATEM switchers: Sources fetches the tiles' part
         // after it draws, the camera button and Camera on a tile's menu fetch

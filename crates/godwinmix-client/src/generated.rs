@@ -999,6 +999,9 @@ pub struct Channel {
     pub key_mode: KeyMode,
     /// The keys as hints, never the key itself: a read token sees only these.
     pub keys: Vec<ChannelKey>,
+    /// Links its viewers can click on its watch page. Changed by
+    /// `channel.link.*`.
+    pub links: Vec<ChannelLink>,
     /// What a person calls it.
     pub name: String,
     /// The protocols it takes publishers over, besides RTMPS.
@@ -1250,6 +1253,77 @@ pub struct ChannelKeyRemoveRequest {
 pub struct ChannelKeyRevealRequest {
     pub id: String,
     pub key: String,
+}
+
+/// One link on a channel.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelLink {
+    /// A slug made from the label, unique on its channel.
+    pub id: String,
+    /// What the button says: `Give online`, `Order of service`.
+    pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<LinkPlace>,
+    /// Whether viewers see it now.
+    pub shown: bool,
+    /// Where it goes. Always `http://` or `https://`.
+    pub url: String,
+}
+
+/// `channel.link.add`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelLinkAddRequest {
+    /// The channel.
+    pub id: String,
+    pub label: String,
+    /// `below` the player (the default) or `over` it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<LinkPlace>,
+    /// Shown to viewers straight away. True when left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shown: Option<bool>,
+    /// An `http://` or `https://` address.
+    pub url: String,
+}
+
+/// `channel.link.remove`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelLinkRemoveRequest {
+    /// The channel.
+    pub id: String,
+    /// The link's id.
+    pub link: String,
+}
+
+/// `channel.link.set`: only what is named moves.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelLinkSetRequest {
+    /// The channel.
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The link's id, from `channel.link.list`.
+    pub link: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<LinkPlace>,
+    /// Show it to viewers, or hide it, without forgetting it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shown: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// What `channel.link.*` answers: the channel's links, in the order a viewer
+/// sees them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelLinks {
+    pub channel: String,
+    pub links: Vec<ChannelLink>,
 }
 
 /// `channel.list`.
@@ -4353,6 +4427,11 @@ pub struct Limits {
     /// Largest upload the media endpoint accepts, in bytes.
     pub max_upload_bytes: i64,
 }
+
+/// Where on the watch page a link's button sits.
+pub type LinkPlace = String;
+/// The values api_level 1 knows for [`LinkPlace`].
+pub const LINK_PLACE_VALUES: &[&str] = &["below", "over"];
 
 /// One listener a channel needs, and whether it is open now.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -8399,6 +8478,29 @@ pub struct UiDefaults {
     pub theme: Option<String>,
 }
 
+/// What `ui.style.get` and `ui.style.set` answer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiStyle {
+    pub bytes: i64,
+    /// The stylesheet as kept, empty when there is none.
+    pub css: String,
+    /// Where the page loads it from.
+    pub href: String,
+    pub max_bytes: i64,
+    /// Changes each time it is set, so a page can ask for the new one past
+    /// its cache: `/custom.css?v=<version>`.
+    pub version: u64,
+}
+
+/// `ui.style.set`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiStyleSetRequest {
+    /// The whole stylesheet. An empty one puts the theme back as it was.
+    pub css: String,
+}
+
 /// One record as it was and as it is.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -8947,7 +9049,7 @@ pub struct MethodInfo {
     pub rest: Option<(&'static str, &'static str)>,
 }
 
-pub const METHODS: [MethodInfo; 304] = [
+pub const METHODS: [MethodInfo; 310] = [
     MethodInfo { name: "account.change_password", summary: "Change the signed in person's own password, given the current one. Every other session of theirs ends; this one stays signed in. A token has no password and is refused.", scope: "read", mutating: false, destructive: false, rest: Some(("POST", "/api/v1/account/change_password")) },
     MethodInfo { name: "account.get", summary: "Who this call is signed in as: the account and its role for a sign in, or that it is a token. Also whether this mixer has accounts at all.", scope: "read", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/account")) },
     MethodInfo { name: "adbreak.end", summary: "Cut a running ad short, or disarm one that is scheduled.", scope: "operate", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/adbreak/end")) },
@@ -8974,6 +9076,10 @@ pub const METHODS: [MethodInfo; 304] = [
     MethodInfo { name: "channel.key.add", summary: "Make another key for a channel, to give to one more person or encoder. The key is in this answer, and channel.key.reveal reads it again later.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/channels/{id}/key/add")) },
     MethodInfo { name: "channel.key.remove", summary: "Take one key back. A publisher on air with it is cut off and the next one is turned away; the other keys are untouched.", scope: "admin", mutating: true, destructive: true, rest: Some(("POST", "/api/v1/channels/{id}/key/remove")) },
     MethodInfo { name: "channel.key.reveal", summary: "Read one key of a channel back, to give it to an encoder again. Admin only; a list shows only the last four characters. Each read is logged with who asked, never with the key.", scope: "admin", mutating: false, destructive: false, rest: Some(("POST", "/api/v1/channels/{id}/key/reveal")) },
+    MethodInfo { name: "channel.link.add", summary: "Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/channels/{id}/link/add")) },
+    MethodInfo { name: "channel.link.list", summary: "A channel's viewer links, shown or hidden, in the order a viewer sees them.", scope: "read", mutating: false, destructive: false, rest: Some(("POST", "/api/v1/channels/{id}/link/list")) },
+    MethodInfo { name: "channel.link.remove", summary: "Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead.", scope: "admin", mutating: true, destructive: true, rest: Some(("POST", "/api/v1/channels/{id}/link/remove")) },
+    MethodInfo { name: "channel.link.set", summary: "Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/channels/{id}/link")) },
     MethodInfo { name: "channel.list", summary: "Every channel with its keys (as hints), what feeds it (this mixer's programme, an encoder, or an address it pulls) and how that is going, the address to publish to over each protocol it has on, and what is live on it; and which ingest ports are open and for which channels.", scope: "read", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/channels")) },
     MethodInfo { name: "channel.remove", summary: "Remove a channel and forget its keys. Sources it made that no scene holds go with it.", scope: "admin", mutating: true, destructive: true, rest: Some(("DELETE", "/api/v1/channels/{id}")) },
     MethodInfo { name: "channel.set", summary: "Rename a channel, switch it on or off, or change its application name, whether its streams become sources, how its key is given, which protocols it takes (rtmp, srt, whip) or RTMPS and its port, or what feeds it (`feed`: programme, encoder, or pull with a url that is never read back). A port opens when the first channel needs it and closes when the last one stops. Only what is named moves.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/channels/{id}/set")) },
@@ -9243,6 +9349,8 @@ pub const METHODS: [MethodInfo; 304] = [
     MethodInfo { name: "token.list", summary: "Every device token: its id, label, scope and when it was made. Never a secret.", scope: "admin", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/token/list")) },
     MethodInfo { name: "token.revoke", summary: "Take a device token back. The device's next call is refused, including on a connection it already has open.", scope: "admin", mutating: true, destructive: true, rest: Some(("POST", "/api/v1/token/revoke")) },
     MethodInfo { name: "tool.call", summary: "Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or the bare tool name when only one plugin has it.", scope: "operate", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/tool/call")) },
+    MethodInfo { name: "ui.style.get", summary: "The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none.", scope: "read", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/ui/style/get")) },
+    MethodInfo { name: "ui.style.set", summary: "Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/ui/style/set")) },
     MethodInfo { name: "user.add", summary: "Make an account with a username, a role (view, operate or admin) and a password of at least 8 characters. The first account must be an admin, and once one exists the page asks everybody for a username and password instead of a token.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/user/add")) },
     MethodInfo { name: "user.list", summary: "Every account: its name, role, whether it is disabled, and how many sessions it has signed in. Never a password.", scope: "admin", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/user/list")) },
     MethodInfo { name: "user.remove", summary: "Remove an account and end every session it has at once. The last admin cannot be removed while other accounts remain.", scope: "admin", mutating: true, destructive: true, rest: Some(("POST", "/api/v1/user/remove")) },
@@ -9752,6 +9860,26 @@ impl Client {
     /// Read one key of a channel back, to give it to an encoder again. Admin only; a list shows only the last four characters. Each read is logged with who asked, never with the key.
     pub async fn channel_key_reveal(&self, params: &ChannelKeyRevealRequest) -> Result<KeyRevealed> {
         self.call("channel.key.reveal", params).await
+    }
+
+    /// Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel.
+    pub async fn channel_link_add(&self, params: &ChannelLinkAddRequest) -> Result<ChannelLinks> {
+        self.call("channel.link.add", params).await
+    }
+
+    /// A channel's viewer links, shown or hidden, in the order a viewer sees them.
+    pub async fn channel_link_list(&self, params: &IdRequest) -> Result<ChannelLinks> {
+        self.call("channel.link.list", params).await
+    }
+
+    /// Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead.
+    pub async fn channel_link_remove(&self, params: &ChannelLinkRemoveRequest) -> Result<ChannelLinks> {
+        self.call("channel.link.remove", params).await
+    }
+
+    /// Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves.
+    pub async fn channel_link_set(&self, params: &ChannelLinkSetRequest) -> Result<ChannelLinks> {
+        self.call("channel.link.set", params).await
     }
 
     /// Every channel with its keys (as hints), what feeds it (this mixer's programme, an encoder, or an address it pulls) and how that is going, the address to publish to over each protocol it has on, and what is live on it; and which ingest ports are open and for which channels.
@@ -11097,6 +11225,16 @@ impl Client {
     /// Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or the bare tool name when only one plugin has it.
     pub async fn tool_call(&self, params: &ToolCallRequest) -> Result<BTreeMap<String, Value>> {
         self.call("tool.call", params).await
+    }
+
+    /// The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none.
+    pub async fn ui_style_get(&self) -> Result<UiStyle> {
+        self.call("ui.style.get", &serde_json::json!({})).await
+    }
+
+    /// Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was.
+    pub async fn ui_style_set(&self, params: &UiStyleSetRequest) -> Result<UiStyle> {
+        self.call("ui.style.set", params).await
     }
 
     /// Make an account with a username, a role (view, operate or admin) and a password of at least 8 characters. The first account must be an admin, and once one exists the page asks everybody for a username and password instead of a token.

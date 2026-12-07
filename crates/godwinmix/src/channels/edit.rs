@@ -50,6 +50,7 @@ impl Channels {
                 auto_rules: Default::default(),
                 destinations: Vec::new(),
                 feed: Default::default(),
+                links: Vec::new(),
                 extra: Default::default(),
             };
             records.push(record.clone());

@@ -29,6 +29,7 @@ fn channel(id: &str) -> Channel {
         auto_rules: BTreeMap::new(),
         destinations: Vec::new(),
         feed: Default::default(),
+        links: Vec::new(),
         extra: BTreeMap::new(),
     }
 }

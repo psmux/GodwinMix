@@ -60,6 +60,10 @@ Keys accepted on every method, handled before a method runs.
 | `channel.key.add` | `POST /api/v1/channels/{id}/key/add` | admin |  | 1 | Make another key for a channel, to give to one more person or encoder. The key is in this answer, and channel.key.reveal reads it again later. |
 | `channel.key.remove` | `POST /api/v1/channels/{id}/key/remove` | admin | yes | 1 | Take one key back. A publisher on air with it is cut off and the next one is turned away; the other keys are untouched. |
 | `channel.key.reveal` | `POST /api/v1/channels/{id}/key/reveal` | admin |  | 1 | Read one key of a channel back, to give it to an encoder again. Admin only; a list shows only the last four characters. Each read is logged with who asked, never with the key. |
+| `channel.link.add` | `POST /api/v1/channels/{id}/link/add` | admin |  | 1 | Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel. |
+| `channel.link.list` | `POST /api/v1/channels/{id}/link/list` | read |  | 1 | A channel's viewer links, shown or hidden, in the order a viewer sees them. |
+| `channel.link.remove` | `POST /api/v1/channels/{id}/link/remove` | admin | yes | 1 | Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead. |
+| `channel.link.set` | `POST /api/v1/channels/{id}/link` | admin |  | 1 | Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves. |
 | `channel.list` | `GET /api/v1/channels` | read |  | 1 | Every channel with its keys (as hints), what feeds it (this mixer's programme, an encoder, or an address it pulls) and how that is going, the address to publish to over each protocol it has on, and what is live on it; and which ingest ports are open and for which channels. |
 | `channel.remove` | `DELETE /api/v1/channels/{id}` | admin | yes | 1 | Remove a channel and forget its keys. Sources it made that no scene holds go with it. |
 | `channel.set` | `POST /api/v1/channels/{id}/set` | admin |  | 1 | Rename a channel, switch it on or off, or change its application name, whether its streams become sources, how its key is given, which protocols it takes (rtmp, srt, whip) or RTMPS and its port, or what feeds it (`feed`: programme, encoder, or pull with a url that is never read back). A port opens when the first channel needs it and closes when the last one stops. Only what is named moves. |
@@ -329,6 +333,8 @@ Keys accepted on every method, handled before a method runs.
 | `token.list` | `GET /api/v1/token/list` | admin |  | 1 | Every device token: its id, label, scope and when it was made. Never a secret. |
 | `token.revoke` | `POST /api/v1/token/revoke` | admin | yes | 1 | Take a device token back. The device's next call is refused, including on a connection it already has open. |
 | `tool.call` | `POST /api/v1/tool/call` | operate |  | 1 | Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or the bare tool name when only one plugin has it. |
+| `ui.style.get` | `GET /api/v1/ui/style/get` | read |  | 1 | The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none. |
+| `ui.style.set` | `POST /api/v1/ui/style/set` | admin |  | 1 | Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was. |
 | `user.add` | `POST /api/v1/user/add` | admin |  | 1 | Make an account with a username, a role (view, operate or admin) and a password of at least 8 characters. The first account must be an admin, and once one exists the page asks everybody for a username and password instead of a token. |
 | `user.list` | `GET /api/v1/user/list` | admin |  | 1 | Every account: its name, role, whether it is disabled, and how many sessions it has signed in. Never a password. |
 | `user.remove` | `POST /api/v1/user/remove` | admin | yes | 1 | Remove an account and end every session it has at once. The last admin cannot be removed while other accounts remain. |
@@ -768,6 +774,70 @@ Read one key of a channel back, to give it to an encoder again. Admin only; a li
   },
   "result": {
     "$ref": "#/$defs/KeyRevealed"
+  }
+}
+```
+
+#### `channel.link.add`
+
+Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel.
+
+MCP tool `add_channel_link` in the `search` profile: readOnlyHint false, destructiveHint false, idempotentHint false.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/ChannelLinkAddRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/ChannelLinks"
+  }
+}
+```
+
+#### `channel.link.list`
+
+A channel's viewer links, shown or hidden, in the order a viewer sees them.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/IdRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/ChannelLinks"
+  }
+}
+```
+
+#### `channel.link.remove`
+
+Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/ChannelLinkRemoveRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/ChannelLinks"
+  }
+}
+```
+
+#### `channel.link.set`
+
+Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves.
+
+MCP tool `set_channel_link` in the `search` profile: readOnlyHint false, destructiveHint false, idempotentHint true.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/ChannelLinkSetRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/ChannelLinks"
   }
 }
 ```
@@ -5254,6 +5324,42 @@ Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or 
   },
   "result": {
     "type": "object"
+  }
+}
+```
+
+#### `ui.style.get`
+
+The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none.
+
+MCP tool `get_ui_style` in the `search` profile: readOnlyHint true, destructiveHint false, idempotentHint true.
+
+```json
+{
+  "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+  },
+  "result": {
+    "$ref": "#/$defs/UiStyle"
+  }
+}
+```
+
+#### `ui.style.set`
+
+Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was.
+
+MCP tool `set_ui_style` in the `search` profile: readOnlyHint false, destructiveHint false, idempotentHint true.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/UiStyleSetRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/UiStyle"
   }
 }
 ```

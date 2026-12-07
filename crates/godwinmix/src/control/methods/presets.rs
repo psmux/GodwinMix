@@ -67,7 +67,7 @@ pub fn ui_defaults() -> Option<UiDefaults> {
     })
 }
 
-fn config_path() -> PathBuf {
+pub(crate) fn config_path() -> PathBuf {
     runtime().read().config_path.clone()
 }
 

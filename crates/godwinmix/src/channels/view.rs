@@ -45,6 +45,7 @@ impl Channels {
             streams,
             destinations: self.destination_views(r),
             feed: self.feed_view(r),
+            links: r.links.clone(),
         }
     }
 

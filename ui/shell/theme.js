@@ -56,7 +56,16 @@ export function applyTheme(id) {
   return theme.id;
 }
 
+// The operator's own CSS (ui.style.set), linked right after the theme.
+export function applyCustomStyle(v) {
+  const l = document.getElementById("gmx-custom-style") || Object.assign(document.createElement("link"), { id: "gmx-custom-style", rel: "stylesheet" });
+  (document.getElementById("gmx-theme") || document.head.lastChild).after(l);
+  l.href = "custom.css" + (v ? "?v=" + v : "");
+}
+
 /** Called once at boot, before the first paint, so nothing flashes. */
 export function initTheme() {
-  return applyTheme(current());
+  const id = applyTheme(current());
+  applyCustomStyle();
+  return id;
 }
