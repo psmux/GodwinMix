@@ -3,6 +3,9 @@
 A theme is one CSS file of custom properties. There is no build step, no
 preprocessor and no JavaScript in it. Copy a file, change some colours, done.
 
+If you only want to change some colours on one install, you do not need a
+theme at all: paste your own stylesheet in Settings, as the next section shows.
+
 ## Four steps
 
 1. Copy `ui/themes/dark.css` to `ui/themes/midnight.css`.
@@ -28,6 +31,62 @@ ui_dir = "/home/you/GodwinMix/ui"
 
 Files are then read from disk at request time, so a save and a reload is the
 whole loop.
+
+## Your own stylesheet, without touching code
+
+Open Settings, stay on the Simple tab, and open **Your own stylesheet** under
+the theme picker. Paste CSS into the box, or press **Load a file** to read a
+`.css` file from this computer, then press **Apply**. It takes effect at once
+on this page. **Reset** removes it and the theme is as it was.
+
+The stylesheet is kept on the mixer, not in the browser, so every page of this
+install gets it: another operator's laptop, the Tauri app, and the viewer
+watch page at `/watch/`. Other pages that are already open pick it up the next
+time they load. The mixer keeps it beside its config as
+`godwinmix.style.css` (the config's own name with `.style.css`) and serves it
+at `/custom.css`, which the page links straight after the chosen theme, so
+anything in it wins over the theme.
+
+A minimal example, a warm accent on the dark theme:
+
+```css
+:root {
+  --accent: #e0a020;
+  --select: #e0a020;
+  --bg: #101418;
+  --radius: 10px;
+}
+```
+
+The rules:
+
+* 64 KiB at most. A bigger one is refused with its size in the error.
+* Setting it needs an admin token; reading it needs a read token.
+* `</` is refused, because no CSS needs it.
+* The page's content security policy still applies. A `url()` for a font or a
+  picture works for the mixer's own files and `data:` addresses; a font from
+  another site does not load.
+
+The same from a terminal, or from an agent:
+
+```sh
+gmx ctl style set warm.css      # keep warm.css as the stylesheet
+gmx ctl style get               # print what is kept
+gmx ctl style reset             # remove it
+gmx ctl rpc ui.style.set '{"css": ":root { --accent: #e0a020; }"}'
+```
+
+The methods are `ui.style.get` and `ui.style.set`, with the MCP tools
+`get_ui_style` and `set_ui_style`. Their schemas are in
+[protocol.md](../../protocol.md).
+
+On the watch page the properties are `--watch-bg`, `--watch-fg`,
+`--watch-accent`, `--watch-accent-fg` and `--watch-radius`, and a viewer
+button is `.watch-link`, so one stylesheet can brand both:
+
+```css
+:root { --accent: #e0a020; --watch-accent: #e0a020; --watch-accent-fg: #000; }
+```
 
 ## The properties that matter
 

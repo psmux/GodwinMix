@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+An operator can restyle the web UI from Settings without editing code, and a channel's viewers get a page with buttons the operator shows and hides during the stream.
+
+* Settings, Simple, Your own stylesheet takes CSS pasted in or loaded from a file and applies it after the chosen theme, at once, with Reset to take it off. The mixer keeps it beside its config as `<stem>.style.css`, so every page of the install gets it, and serves it at `/custom.css`. 64 KiB at most. New methods `ui.style.get` and `ui.style.set`, the MCP tools `get_ui_style` and `set_ui_style`, and `gmx ctl style get|set|reset`. See docs/how-to/add-a-theme.md.
+* A channel with a watch link has a viewer page at `/watch/?channel=&link=&key=` that plays it and shows the operator's buttons, below the player or over the picture. Each is a label and an http or https address, shown or hidden; viewers watching see a change within five seconds, from `/watch/links/<channel>`, which carries only the shown ones. New methods `channel.link.list`, `channel.link.add`, `channel.link.set` and `channel.link.remove`, a `links` field on the channel, the MCP tools `add_channel_link` and `set_channel_link`, and `gmx ctl link`. See docs/how-to/add-viewer-links.md.
+
 ## 0.3.35 (2026-11-26)
 
 A show taking one program from a multicast multiplex comes back by itself after the sender's tables move, and the ingest plugin can deinterlace on the graphics card.
