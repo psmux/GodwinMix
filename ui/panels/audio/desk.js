@@ -114,6 +114,7 @@ export class AudioDesk {
     this.offMeters?.();
     this.strip.drop();
     this.listener.stop();
+    this.pads?.drop();
   }
 }
 
@@ -124,6 +125,12 @@ export function attach(panel) {
   const desk = new AudioDesk(panel.client);
   panel.desk = desk;
   panel.list.before(desk.node);
+  // The sound pad sits under the desk; sfx.list is asked once, when it opens.
+  import('./pads.js').then(m => {
+    if (!panel.desk || panel.desk !== desk) return;
+    desk.pads = new m.SoundPads(panel.client);
+    desk.node.after(desk.pads.node);
+  }).catch(e => errorToast(e, 'Sound pad'));
   for (const [id, row] of panel.rows) desk.decorate(row, { id, name: row.name.textContent });
   // Bus peaks ride in the same meters message as the sources'.
   desk.offMeters = panel.client.on('meters', data => {
