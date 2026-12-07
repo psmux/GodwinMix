@@ -132,6 +132,11 @@ impl Desk {
         self.live.iter().find(|l| l.graph.id == id).ok_or_else(|| self.no_bus(id))
     }
 
+    /// A built bus's mixer, for a sound pad to play into.
+    pub fn bus_mixer(&self, id: &str) -> Result<gst::Element, Refusal> {
+        self.live(id).map(|l| l.graph.mix.clone())
+    }
+
     pub(super) fn no_bus(&self, id: &str) -> Refusal {
         Refusal::NotFound { kind: "bus", id: id.to_string(), known: self.config.buses.iter().map(|b| b.id.clone()).collect() }
     }

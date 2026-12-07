@@ -286,6 +286,12 @@ Keys accepted on every method, handled before a method runs.
 | `setup.get` | `GET /api/v1/setup` | read |  | 1 | Where one piece stands, without starting anything. |
 | `setup.list` | `GET /api/v1/setup/list` | read |  | 1 | Where each piece the mixer sets up on first use stands: the browser renderer (`web`) and every first party plugin this copy carries. |
 | `setup.start` | `POST /api/v1/setup/start` | operate |  | 1 | Set a piece up now, or join the set up already running, and answer at once with where it stands. Progress follows as `event/setup.changed`. Sources waiting on the piece start by themselves when it is ready. |
+| `sfx.import` | `POST /api/v1/sfx/import` | operate |  | 1 | Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file. |
+| `sfx.list` | `GET /api/v1/sfx/list` | read |  | 1 | Every sound pad, with its label, gain, bus and key, and the plays sounding now. |
+| `sfx.play` | `POST /api/v1/sfx/play` | operate |  | 1 | Fire a pad once into the programme mix, or its bus. Several can sound at once. |
+| `sfx.remove` | `POST /api/v1/sfx/remove` | operate | yes | 1 | Delete a pad and its file, stopping any play of it first. |
+| `sfx.set` | `POST /api/v1/sfx/set` | operate |  | 1 | Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it. |
+| `sfx.stop` | `POST /api/v1/sfx/stop` | operate |  | 1 | Stop one play by id, every play of a pad by name, or with neither every pad sounding. |
 | `show.add` | `POST /api/v1/shows` | admin |  | 1 | Make another show and start it: empty, a copy of a show (without its outputs, so nothing goes out twice), or from a project file. |
 | `show.add_many` | `POST /api/v1/shows/add_many` | admin |  | 1 | Make many shows in one call, such as every channel of a headend. The whole batch is checked first. With dry_run (the default) nothing is made: the answer says what would be, what its renditions would cost and whether the governor would admit them. Without it, every show that fits is made and the rest are refused with why; a show is made whole or not at all. |
 | `show.close` | `POST /api/v1/shows/{id}/close` | admin |  | 1 | Close a show from the page's tab row, as quitting closes the app: nothing of it is deleted. It stops, and stays stopped across a restart of the station, unless keep_running, when it carries on in the background. Refused for the last open show. show.open brings it back. |
@@ -4536,6 +4542,110 @@ Set a piece up now, or join the set up already running, and answer at once with 
   },
   "result": {
     "$ref": "#/$defs/SetupStatus"
+  }
+}
+```
+
+#### `sfx.import`
+
+Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file.
+
+MCP tool `import_sound_pad` in the `search` profile: readOnlyHint false, destructiveHint false, idempotentHint false.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/SfxImportRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/SfxPadReply"
+  }
+}
+```
+
+#### `sfx.list`
+
+Every sound pad, with its label, gain, bus and key, and the plays sounding now.
+
+MCP tool `list_sound_pads` in the `search` profile: readOnlyHint true, destructiveHint false, idempotentHint true.
+
+```json
+{
+  "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+  },
+  "result": {
+    "$ref": "#/$defs/SfxList"
+  }
+}
+```
+
+#### `sfx.play`
+
+Fire a pad once into the programme mix, or its bus. Several can sound at once.
+
+MCP tool `play_sound_pad` in the `search` profile: readOnlyHint false, destructiveHint false, idempotentHint false.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/SfxPlayRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/SfxPlaying"
+  }
+}
+```
+
+#### `sfx.remove`
+
+Delete a pad and its file, stopping any play of it first.
+
+MCP tool `remove_sound_pad` in the `search` profile: readOnlyHint false, destructiveHint true, idempotentHint true.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/SfxNameRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/SfxPadReply"
+  }
+}
+```
+
+#### `sfx.set`
+
+Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it.
+
+MCP tool `set_sound_pad` in the `search` profile: readOnlyHint false, destructiveHint false, idempotentHint true.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/SfxSetRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/SfxPadReply"
+  }
+}
+```
+
+#### `sfx.stop`
+
+Stop one play by id, every play of a pad by name, or with neither every pad sounding.
+
+MCP tool `stop_sound_pad` in the `search` profile: readOnlyHint false, destructiveHint false, idempotentHint true.
+
+```json
+{
+  "params": {
+    "$ref": "#/$defs/SfxStopRequest"
+  },
+  "result": {
+    "$ref": "#/$defs/SfxStopped"
   }
 }
 ```

@@ -100,10 +100,10 @@ impl Runner {
 
 /// How a shader called `name` would run here, without starting anything.
 pub fn runs(name: &str) -> &'static str {
-    match (probe::available(), cpu::find(name)) {
+    match (probe::available(), cpu::has(name)) {
         (true, _) => "gpu",
-        (false, Some(_)) => "cpu",
-        (false, None) => "fade",
+        (false, true) => "cpu",
+        (false, false) => "fade",
     }
 }
 
@@ -116,7 +116,7 @@ pub struct ShaderMix {
 
 impl ShaderMix {
     pub fn start(name: &str, source: &str, size: (i32, i32)) -> ShaderMix {
-        let interim = cpu::find(name).map(Runner::Cpu).unwrap_or(Runner::Dissolve);
+        let interim = cpu::find_in(name, source).map(Runner::Cpu).unwrap_or(Runner::Dissolve);
         let ready: Arc<OnceLock<Runner>> = Arc::default();
         let (slot, name, source) = (ready.clone(), name.to_string(), source.to_string());
         let _ = std::thread::Builder::new().name("gmx-fx-shader".into()).spawn(move || {

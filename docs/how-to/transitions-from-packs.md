@@ -11,10 +11,10 @@ What each file becomes and why is in
 ## What you need
 
 A mixer, and the pack's files: clips (WebM, MOV, MP4), still pictures for a
-luma wipe, or `.glsl` shaders. The mixer reads a `.zip` as it is. Seven
+luma wipe, or `.glsl` shaders. The mixer reads a `.zip` as it is. Eight
 starter items ship with it, so you can try everything below before you have a
-pack: `light-leak`, `bokeh`, `glitch`, `film-burn`, `iris`, `ripple` and
-`glitch-slice`.
+pack: `light-leak`, `bokeh`, `glitch`, `film-burn`, `iris`, `ripple`,
+`glitch-slice` and `motion-blur`.
 
 If a pack only has project files for an editor (a MOGRT, an `.aep`, a
 Resolve `.drfx`), render the transition out of that editor first, as ProRes
@@ -126,12 +126,44 @@ over a cut, or given `blend: add`, which covers more than Screen.
 * Its black shows as a box: same cause, same fix.
 * It is too strong as an effect: fire it with `{"opacity": 0.6}`.
 
+## Make a motion blur of your own
+
+`motion-blur` smears the old scene and slides it out to the right while the
+new one comes in sharp behind it. It is written to be copied. Its file has
+two lines that set it:
+
+```glsl
+uniform float angle; // = 0.0
+uniform float strength; // = 0.6
+```
+
+`angle` is the way the old scene leaves, in degrees: 0 right, 90 up, 180
+left, 270 down. `strength` is the length of the smear, from 0 (none) to 1 (a
+third of the picture). To make one that leaves upwards with a longer smear:
+
+1. Copy `graphics/starters/motion-blur/motion-blur.glsl` from the repository,
+   or from the `motion-blur` folder in the mixer's fx library, to a file
+   named `motion-blur-up.glsl`.
+2. Change the two lines to `// = 90.0` and `// = 0.9`.
+3. Import it: `gmx ctl rpc fx.import '{"path": "C:/Users/me/motion-blur-up.glsl"}'`.
+4. Take with it: `gmx ctl rpc program.take '{"source": "cam-2", "transition": "motion-blur-up"}'`.
+
+Keep the name starting with `motion-blur-`. That is what tells a machine
+with no GPU (and Windows, which runs every shader that way) to draw it with
+the motion blur's software version, which reads your two numbers from the
+file. Under any other name the GPU draws it as written and a machine without
+one dissolves.
+
+The shader is also a starting point for something else entirely: the rest
+of the file is a plain gl-transitions function, `getFromColor` for the old
+scene, `getToColor` for the new, `progress` from 0 to 1.
+
 ## On a machine with no GPU
 
 Clips and mattes always run on the CPU, and cost what the table in the
 reference says. A shader runs on the GPU when GStreamer GL works there; on a
 Raspberry Pi or a server with no display it runs its software version if it
-has one (the two shipped shaders do) and as a dissolve if it does not.
+has one (the three shipped shaders do) and as a dissolve if it does not.
 `fx.list` says which in `runs`.
 
 Windows runs shaders that way too, GPU or not, because the Intel GL driver

@@ -47,6 +47,7 @@ Start here if you have never run it.
 * [Put more than one thing on screen](how-to/scenes.md)
 * [Change scene with a transition](how-to/transitions.md)
 * [Use transitions and effects from packs: light leaks, stingers, luma wipes, shaders](how-to/transitions-from-packs.md)
+* [Fire your own sound effects from the sound pad](how-to/sound-pad.md)
 * [Build a scene by dragging](how-to/compose-a-scene.md)
 * [Operate one mixer with several people](how-to/operate-with-several-people.md),
   from phones and desks at once, each with their own undo
@@ -198,6 +199,7 @@ Start here if you have never run it.
 * [The chroma key](reference/chroma-key.md)
 * [LUTs and looks](reference/luts.md)
 * [Sound filters](reference/sound-filters.md)
+* [The sound pad](reference/sound-pad.md): `sfx.*`, the pad file, what plays where
 * [Audio buses: the master, buses, cue and mix minus](reference/audio-buses.md)
 * [The cutout: a person with no screen behind them](reference/cutout.md)
 * [Streams: MJPEG, PCM, Opus, WHEP and the local socket](reference/streams.md)

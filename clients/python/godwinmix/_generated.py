@@ -4503,6 +4503,95 @@ class SetupStatus(TypedDict, total=False):
     title: str
     # What it gives a person, in their words: "Web pages", "Cameras".
 
+class SfxImportRequest(TypedDict, total=False):
+    """Import a file into a new pad, or replace the file of a pad of that name."""
+
+    bus: Optional[str]
+    gain_db: Optional[float]
+    hotkey: Optional[str]
+    label: Optional[str]
+    name: Optional[str]
+    # The pad's slug. Made from the label or the file name when left out.
+    path: str
+    # A path on the mixer's machine, or a file name in the media library.
+
+class SfxList(TypedDict, total=False):
+    """What `sfx.list` answers."""
+
+    formats: List[str]
+    # The file types `sfx.import` takes.
+    pads: List[SfxPad]
+    playing: List[SfxPlaying]
+
+class SfxNameRequest(TypedDict, total=False):
+    """One pad by name."""
+
+    name: str
+
+class SfxPad(TypedDict, total=False):
+    """One pad."""
+
+    bus: Optional[str]
+    # The audio bus it plays into. Left out, it plays into the programme mix.
+    duration_ms: Optional[int]
+    # How long the file plays, once it has been read.
+    file: str
+    # The file in the library's `sfx/` folder.
+    gain_db: float
+    # Gain in dB, -60 to 12. 0 plays the file as it is.
+    hotkey: Optional[str]
+    # A key the UI fires it with, as a `KeyboardEvent.key` name: `F5`, `1`.
+    label: str
+    # What the button says.
+    name: str
+    # A slug: `applause`, `door-bell`.
+
+class SfxPadReply(TypedDict, total=False):
+    """What `sfx.import` and `sfx.set` answer."""
+
+    pad: SfxPad
+
+class SfxPlayRequest(TypedDict, total=False):
+    """Fire a pad once."""
+
+    bus: Optional[str]
+    # Play into this bus this time instead of the pad's own.
+    gain_db: Optional[float]
+    # Gain in dB for this play instead of the pad's own.
+    name: str
+
+class SfxPlaying(TypedDict, total=False):
+    """One pad that is playing now."""
+
+    bus: Optional[str]
+    # The bus it plays into, or none for the programme mix.
+    duration_ms: int
+    id: str
+    # This one play: the pad's name and a count, `applause-3`.
+    pad: str
+
+class SfxSetRequest(TypedDict, total=False):
+    """Change a pad in place. Only what is named moves; an empty `bus` or `hotkey` clears it."""
+
+    bus: Optional[str]
+    gain_db: Optional[float]
+    hotkey: Optional[str]
+    label: Optional[str]
+    name: str
+
+class SfxStopRequest(TypedDict, total=False):
+    """Stop plays. With neither field, every pad that is playing stops."""
+
+    id: Optional[str]
+    # One play, by the id `sfx.play` answered.
+    name: Optional[str]
+    # Every play of this pad.
+
+class SfxStopped(TypedDict, total=False):
+    """What `sfx.stop` answers: the ids of the plays that were cut."""
+
+    stopped: List[str]
+
 class ShedNote(TypedDict, total=False):
     """One thing the governor stopped or slowed, and why."""
 
@@ -6130,6 +6219,12 @@ METHODS = (
     {"name": "setup.get", "scope": "read", "mutating": False, "destructive": False, "rest": ("GET", "/api/v1/setup"), "summary": 'Where one piece stands, without starting anything.'},
     {"name": "setup.list", "scope": "read", "mutating": False, "destructive": False, "rest": ("GET", "/api/v1/setup/list"), "summary": 'Where each piece the mixer sets up on first use stands: the browser renderer (`web`) and every first party plugin this copy carries.'},
     {"name": "setup.start", "scope": "operate", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/setup/start"), "summary": 'Set a piece up now, or join the set up already running, and answer at once with where it stands. Progress follows as `event/setup.changed`. Sources waiting on the piece start by themselves when it is ready.'},
+    {"name": "sfx.import", "scope": "operate", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/sfx/import"), "summary": 'Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file.'},
+    {"name": "sfx.list", "scope": "read", "mutating": False, "destructive": False, "rest": ("GET", "/api/v1/sfx/list"), "summary": 'Every sound pad, with its label, gain, bus and key, and the plays sounding now.'},
+    {"name": "sfx.play", "scope": "operate", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/sfx/play"), "summary": 'Fire a pad once into the programme mix, or its bus. Several can sound at once.'},
+    {"name": "sfx.remove", "scope": "operate", "mutating": True, "destructive": True, "rest": ("POST", "/api/v1/sfx/remove"), "summary": 'Delete a pad and its file, stopping any play of it first.'},
+    {"name": "sfx.set", "scope": "operate", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/sfx/set"), "summary": "Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it."},
+    {"name": "sfx.stop", "scope": "operate", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/sfx/stop"), "summary": 'Stop one play by id, every play of a pad by name, or with neither every pad sounding.'},
     {"name": "show.add", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/shows"), "summary": 'Make another show and start it: empty, a copy of a show (without its outputs, so nothing goes out twice), or from a project file.'},
     {"name": "show.add_many", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/shows/add_many"), "summary": 'Make many shows in one call, such as every channel of a headend. The whole batch is checked first. With dry_run (the default) nothing is made: the answer says what would be, what its renditions would cost and whether the governor would admit them. Without it, every show that fits is made and the rest are refused with why; a show is made whole or not at all.'},
     {"name": "show.close", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/shows/{id}/close"), "summary": "Close a show from the page's tab row, as quitting closes the app: nothing of it is deleted. It stops, and stays stopped across a restart of the station, unless keep_running, when it carries on in the background. Refused for the last open show. show.open brings it back."},
@@ -9872,6 +9967,99 @@ class GeneratedMethods:
         params: Dict[str, Any] = {}
         params["piece"] = piece
         return await self._call("setup.start", params)
+
+    async def sfx_import(
+        self,
+        path: str,
+        *,
+        bus: Optional[str] = None,
+        gain_db: Optional[float] = None,
+        hotkey: Optional[str] = None,
+        label: Optional[str] = None,
+        name: Optional[str] = None,
+    ) -> SfxPadReply:
+        """Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file."""
+        params: Dict[str, Any] = {}
+        params["path"] = path
+        if bus is not None:
+            params["bus"] = bus
+        if gain_db is not None:
+            params["gain_db"] = gain_db
+        if hotkey is not None:
+            params["hotkey"] = hotkey
+        if label is not None:
+            params["label"] = label
+        if name is not None:
+            params["name"] = name
+        return await self._call("sfx.import", params)
+
+    async def sfx_list(
+        self,
+    ) -> SfxList:
+        """Every sound pad, with its label, gain, bus and key, and the plays sounding now."""
+        params: Dict[str, Any] = {}
+        return await self._call("sfx.list", params)
+
+    async def sfx_play(
+        self,
+        name: str,
+        *,
+        bus: Optional[str] = None,
+        gain_db: Optional[float] = None,
+    ) -> SfxPlaying:
+        """Fire a pad once into the programme mix, or its bus. Several can sound at once."""
+        params: Dict[str, Any] = {}
+        params["name"] = name
+        if bus is not None:
+            params["bus"] = bus
+        if gain_db is not None:
+            params["gain_db"] = gain_db
+        return await self._call("sfx.play", params)
+
+    async def sfx_remove(
+        self,
+        name: str,
+    ) -> SfxPadReply:
+        """Delete a pad and its file, stopping any play of it first."""
+        params: Dict[str, Any] = {}
+        params["name"] = name
+        return await self._call("sfx.remove", params)
+
+    async def sfx_set(
+        self,
+        name: str,
+        *,
+        bus: Optional[str] = None,
+        gain_db: Optional[float] = None,
+        hotkey: Optional[str] = None,
+        label: Optional[str] = None,
+    ) -> SfxPadReply:
+        """Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it."""
+        params: Dict[str, Any] = {}
+        params["name"] = name
+        if bus is not None:
+            params["bus"] = bus
+        if gain_db is not None:
+            params["gain_db"] = gain_db
+        if hotkey is not None:
+            params["hotkey"] = hotkey
+        if label is not None:
+            params["label"] = label
+        return await self._call("sfx.set", params)
+
+    async def sfx_stop(
+        self,
+        *,
+        id: Optional[str] = None,
+        name: Optional[str] = None,
+    ) -> SfxStopped:
+        """Stop one play by id, every play of a pad by name, or with neither every pad sounding."""
+        params: Dict[str, Any] = {}
+        if id is not None:
+            params["id"] = id
+        if name is not None:
+            params["name"] = name
+        return await self._call("sfx.stop", params)
 
     async def show_add(
         self,

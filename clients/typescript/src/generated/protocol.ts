@@ -3965,6 +3965,82 @@ export type Severity = "error" | "warning" | "info";
 
 export type Severity2 = "info" | "warning" | "error" | "critical";
 
+/** Import a file into a new pad, or replace the file of a pad of that name. */
+export interface SfxImportRequest {
+  bus?: string | null;
+  gain_db?: number | null;
+  hotkey?: string | null;
+  label?: string | null;
+  name?: string | null;
+  path: string;
+}
+
+/** What `sfx.list` answers. */
+export interface SfxList {
+  formats: string[];
+  pads: SfxPad[];
+  playing: SfxPlaying[];
+}
+
+/** One pad by name. */
+export interface SfxNameRequest {
+  name: string;
+}
+
+/** One pad. */
+export interface SfxPad {
+  bus?: string | null;
+  duration_ms?: number | null;
+  file: string;
+  gain_db?: number;
+  hotkey?: string | null;
+  label: string;
+  name: string;
+}
+
+/** What `sfx.import` and `sfx.set` answer. */
+export interface SfxPadReply {
+  pad: SfxPad;
+}
+
+/** Fire a pad once. */
+export interface SfxPlayRequest {
+  bus?: string | null;
+  gain_db?: number | null;
+  name: string;
+}
+
+/** One pad that is playing now. */
+export interface SfxPlaying {
+  bus?: string | null;
+  duration_ms: number;
+  id: string;
+  pad: string;
+}
+
+/**
+ * Change a pad in place. Only what is named moves; an empty `bus` or
+ * `hotkey` clears it.
+ */
+export interface SfxSetRequest {
+  bus?: string | null;
+  gain_db?: number | null;
+  hotkey?: string | null;
+  label?: string | null;
+  name: string;
+}
+
+/** Stop plays. With neither field, every pad that is playing stops. */
+export interface SfxStopRequest {
+  id?: string | null;
+  name?: string | null;
+}
+
+/** What `sfx.stop` answers: the ids of the plays that were cut. */
+export interface SfxStopped {
+  stopped: string[];
+}
+
 /** One thing the governor stopped or slowed, and why. */
 export interface ShedNote {
   what: string;
@@ -5244,6 +5320,12 @@ export interface MethodParams {
   "setup.get": SetupRequest2;
   "setup.list": Record<string, never>;
   "setup.start": SetupRequest2;
+  "sfx.import": SfxImportRequest;
+  "sfx.list": Record<string, never>;
+  "sfx.play": SfxPlayRequest;
+  "sfx.remove": SfxNameRequest;
+  "sfx.set": SfxSetRequest;
+  "sfx.stop": SfxStopRequest;
   "show.add": ShowAddRequest;
   "show.add_many": ShowAddManyRequest;
   "show.close": ShowCloseRequest;
@@ -5558,6 +5640,12 @@ export interface MethodResults {
   "setup.get": SetupStatus;
   "setup.list": SetupStatus[];
   "setup.start": SetupStatus;
+  "sfx.import": SfxPadReply;
+  "sfx.list": SfxList;
+  "sfx.play": SfxPlaying;
+  "sfx.remove": SfxPadReply;
+  "sfx.set": SfxPadReply;
+  "sfx.stop": SfxStopped;
   "show.add": Show;
   "show.add_many": ShowAddManyResult;
   "show.close": Show;
@@ -5931,6 +6019,12 @@ export const METHODS: readonly MethodInfo[] = [
   { name: "setup.get", summary: "Where one piece stands, without starting anything.", scope: "read", mutating: false, destructive: false, rest: { method: "GET", path: "/api/v1/setup" } },
   { name: "setup.list", summary: "Where each piece the mixer sets up on first use stands: the browser renderer (`web`) and every first party plugin this copy carries.", scope: "read", mutating: false, destructive: false, rest: { method: "GET", path: "/api/v1/setup/list" } },
   { name: "setup.start", summary: "Set a piece up now, or join the set up already running, and answer at once with where it stands. Progress follows as `event/setup.changed`. Sources waiting on the piece start by themselves when it is ready.", scope: "operate", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/setup/start" } },
+  { name: "sfx.import", summary: "Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file.", scope: "operate", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/sfx/import" } },
+  { name: "sfx.list", summary: "Every sound pad, with its label, gain, bus and key, and the plays sounding now.", scope: "read", mutating: false, destructive: false, rest: { method: "GET", path: "/api/v1/sfx/list" } },
+  { name: "sfx.play", summary: "Fire a pad once into the programme mix, or its bus. Several can sound at once.", scope: "operate", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/sfx/play" } },
+  { name: "sfx.remove", summary: "Delete a pad and its file, stopping any play of it first.", scope: "operate", mutating: true, destructive: true, rest: { method: "POST", path: "/api/v1/sfx/remove" } },
+  { name: "sfx.set", summary: "Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it.", scope: "operate", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/sfx/set" } },
+  { name: "sfx.stop", summary: "Stop one play by id, every play of a pad by name, or with neither every pad sounding.", scope: "operate", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/sfx/stop" } },
   { name: "show.add", summary: "Make another show and start it: empty, a copy of a show (without its outputs, so nothing goes out twice), or from a project file.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/shows" } },
   { name: "show.add_many", summary: "Make many shows in one call, such as every channel of a headend. The whole batch is checked first. With dry_run (the default) nothing is made: the answer says what would be, what its renditions would cost and whether the governor would admit them. Without it, every show that fits is made and the rest are refused with why; a show is made whole or not at all.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/shows/add_many" } },
   { name: "show.close", summary: "Close a show from the page's tab row, as quitting closes the app: nothing of it is deleted. It stops, and stays stopped across a restart of the station, unless keep_running, when it carries on in the background. Refused for the last open show. show.open brings it back.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/shows/{id}/close" } },
@@ -7320,6 +7414,36 @@ export class GeneratedMethods {
   /** Set a piece up now, or join the set up already running, and answer at once with where it stands. Progress follows as `event/setup.changed`. Sources waiting on the piece start by themselves when it is ready. */
   setupStart(params: SetupRequest2): Promise<SetupStatus> {
     return this._call("setup.start", params as unknown as Record<string, unknown>) as Promise<SetupStatus>;
+  }
+
+  /** Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file. */
+  sfxImport(params: SfxImportRequest): Promise<SfxPadReply> {
+    return this._call("sfx.import", params as unknown as Record<string, unknown>) as Promise<SfxPadReply>;
+  }
+
+  /** Every sound pad, with its label, gain, bus and key, and the plays sounding now. */
+  sfxList(): Promise<SfxList> {
+    return this._call("sfx.list", {}) as Promise<SfxList>;
+  }
+
+  /** Fire a pad once into the programme mix, or its bus. Several can sound at once. */
+  sfxPlay(params: SfxPlayRequest): Promise<SfxPlaying> {
+    return this._call("sfx.play", params as unknown as Record<string, unknown>) as Promise<SfxPlaying>;
+  }
+
+  /** Delete a pad and its file, stopping any play of it first. */
+  sfxRemove(params: SfxNameRequest): Promise<SfxPadReply> {
+    return this._call("sfx.remove", params as unknown as Record<string, unknown>) as Promise<SfxPadReply>;
+  }
+
+  /** Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it. */
+  sfxSet(params: SfxSetRequest): Promise<SfxPadReply> {
+    return this._call("sfx.set", params as unknown as Record<string, unknown>) as Promise<SfxPadReply>;
+  }
+
+  /** Stop one play by id, every play of a pad by name, or with neither every pad sounding. */
+  sfxStop(params: SfxStopRequest = {}): Promise<SfxStopped> {
+    return this._call("sfx.stop", params as unknown as Record<string, unknown>) as Promise<SfxStopped>;
   }
 
   /** Make another show and start it: empty, a copy of a show (without its outputs, so nothing goes out twice), or from a project file. */

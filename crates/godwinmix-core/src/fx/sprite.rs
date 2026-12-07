@@ -70,7 +70,7 @@ pub fn render(m: &FxManifest, dir: &Path, measured: Option<&Measured>) -> Result
             let plane = super::matte::decode(path, (W as i32, H as i32))?;
             Some(Box::new(super::matte::Matte::from_plane(plane, W, *softness as f64 / 1000.0, *invert)))
         }
-        Look::Shader { name, .. } => Some(Box::new(Software(super::shader::cpu::find(name)))),
+        Look::Shader { name, source } => Some(Box::new(Software(super::shader::cpu::find_in(name, source)))),
         Look::Clip { .. } => None,
     };
     // A shader is drawn the way it will run: on the GPU where GL runs, here
@@ -140,7 +140,7 @@ struct Software(Option<super::shader::cpu::Shader>);
 
 impl Mix for Software {
     fn mix(&self, old: &Pic<'_>, f: &mut Planes<'_>, t: f64) {
-        match self.0 {
+        match &self.0 {
             Some(s) => s(old, f, t),
             None => dissolve(old, f, t),
         }

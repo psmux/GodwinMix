@@ -959,7 +959,7 @@ pub fn watch_bus(
                         .src()
                         .map(|s| s.path_string().to_string())
                         .unwrap_or_else(|| "unknown".into());
-                    warn!(pipeline = %label, %src, warning = %w.error(), "pipeline warning");
+                    warn!(pipeline = %label, %src, warning = %w.error(), detail = ?w.debug(), "pipeline warning");
                     Some(BusEvent::Warning {
                         pipeline: owner.clone(),
                         src,

@@ -33,7 +33,7 @@ fn step(mix: &dyn Fn(&Pic<'_>, &mut Planes<'_>), t_new: [Vec<u8>; 3]) -> Vec<u8>
 
 #[test]
 fn the_shipped_shaders_have_software_versions_that_start_old_and_end_new() {
-    for name in ["glitch-slice", "ripple"] {
+    for name in ["glitch-slice", "ripple", "motion-blur"] {
         let run = cpu::find(name).expect("a software version");
         let at0 = step(&|o, f| run(o, f, 0.0), frame(200, 90, 200));
         let at1 = step(&|o, f| run(o, f, 1.0), frame(200, 90, 200));

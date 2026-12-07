@@ -412,6 +412,7 @@ pub mod group;
 mod allocation;
 mod audio_desk;
 mod replay_desk;
+mod sfx_desk;
 pub use replay_desk::{ReplayAnswer, ReplayReply};
 mod catch_up;
 mod clip_act;
@@ -584,6 +585,8 @@ pub enum Command {
     Audio(crate::buses::AudioCall, Option<audio_desk::AudioReply>),
     /// One `replay.*` call. See `crate::replay`.
     Replay(crate::replay::ReplayCall, Option<replay_desk::ReplayReply>),
+    /// One `sfx.*` call: fire, stop or list sound pad plays. See `crate::sfx`.
+    Sfx(crate::sfx::SfxCall, Option<sfx_desk::SfxReply>),
     /// Move a seekable source to a position, in milliseconds from its start.
     Seek {
         source: SourceId,
@@ -854,6 +857,12 @@ impl MixerHandle {
     ) -> Result<Result<godwinmix_protocol::buses::AudioStatus, crate::buses::Refusal>> {
         let (tx, rx) = oneshot::channel();
         self.ask(Command::Audio(call, Some(tx)), rx).await
+    }
+
+    /// One `sfx.*` call: fire a sound pad, stop plays, or list them.
+    pub async fn sfx(&self, call: crate::sfx::SfxCall) -> Result<Result<crate::sfx::SfxAnswer, String>> {
+        let (tx, rx) = oneshot::channel();
+        self.ask(Command::Sfx(call, Some(tx)), rx).await
     }
 
     /// Move a source and get back where it actually landed. Waits on a value
@@ -1218,6 +1227,8 @@ pub struct Mixer {
     desk: crate::buses::Desk,
     /// Instant replay. Empty until replay is turned on. See `crate::replay`.
     replay: crate::replay::Desk,
+    /// The sound pad plays in the pipeline now. Empty while none is playing.
+    sfx: sfx_desk::SfxDesk,
     /// The programme encoder, held while the programme is a replay angle.
     replay_lease: Option<crate::encoder::Lease>,
     venc_tee: gst::Element,
@@ -2062,6 +2073,7 @@ impl Mixer {
             amix,
             desk,
             replay,
+            sfx: Default::default(),
             replay_lease: None,
             venc_tee,
             aenc_tee,
@@ -4386,6 +4398,7 @@ impl Mixer {
             Command::Preview(_) => "preview demand",
             Command::Audio(..) => "audio",
             Command::Replay(..) => "replay",
+            Command::Sfx(..) => "sfx",
             Command::Shutdown => "core.shutdown",
         }
     }
@@ -4530,6 +4543,7 @@ impl Mixer {
             }
             Command::Audio(call, reply) => self.audio_call(call, reply),
             Command::Replay(call, reply) => self.replay_call(call, reply),
+            Command::Sfx(call, reply) => self.sfx_call(call, reply),
             Command::SourceInput { source, reply } => {
                 let _ = reply.send(self.sources.iter().find(|s| s.input.id == source).map(|s| s.input.clone()));
             }
@@ -5869,6 +5883,7 @@ impl Mixer {
         self.drop_source_feeds();
         self.pool.teardown();
         self.audio_taps.clear();
+        self.sfx.shutdown();
         self.desk.shutdown();
         self.replay.shutdown();
         self.replay_lease = None;

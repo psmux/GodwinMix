@@ -79,6 +79,7 @@ pub mod safety;
 pub mod scene;
 pub mod secrets;
 pub mod setup;
+pub mod sfx;
 pub mod snapshot;
 pub mod telemetry;
 pub mod webrtc_ice;

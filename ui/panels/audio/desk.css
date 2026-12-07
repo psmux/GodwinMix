@@ -16,3 +16,15 @@
 @media (pointer: coarse) {
   .audio-desk .btn, .audio-channel .audio-cue .btn { min-height: 36px; min-width: 44px; }
 }
+/* The sound pad: a grid of buttons that wraps to the panel's width. */
+.sfx { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.sfx .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sfx .row.wrap { flex-wrap: wrap; }
+.sfx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.sfx-cell { position: relative; display: flex; }
+.sfx-pad { flex: 1; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.sfx-pad.playing { outline: 2px solid var(--accent); background: var(--panel2); }
+.sfx-key { font-size: 11px; opacity: 0.7; }
+.sfx-edit { position: absolute; top: 2px; right: 2px; padding: 0 4px; min-height: 0; }
+.sfx-form input { flex: 1 1 90px; min-width: 0; }
+.sfx-form input[type="number"] { flex: 0 1 64px; }

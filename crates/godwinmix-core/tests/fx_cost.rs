@@ -73,7 +73,7 @@ fn what_each_fx_costs_a_1080p_frame() {
     let matte = Matte::from_plane(ramp, W, 0.1, false);
     time("luma matte", |p, t| matte.mix(&pic, p, t));
     time("dissolve", |p, t| dissolve(&pic, p, t));
-    for name in ["glitch-slice", "ripple"] {
+    for name in ["glitch-slice", "ripple", "motion-blur"] {
         let s = cpu::find(name).unwrap();
         time(&format!("{name} (software)"), |p, t| s(&pic, p, t.max(0.3)));
     }

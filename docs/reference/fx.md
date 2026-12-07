@@ -202,8 +202,11 @@ texture, old above new, through `glupload`, `glcolorconvert`, `glshader` and
 back with `gldownload`, on a pipeline of its own for the length of the window.
 The programme's thread never waits for the GPU: it draws the newest answer,
 which is the previous frame's, so during a shader the new scene is one frame
-behind. Where GL does not run, the two shipped shaders have software
-versions (`ripple`, `glitch-slice`), and any other shader runs as a dissolve.
+behind. Where GL does not run, the three shipped shaders have software
+versions (`ripple`, `glitch-slice`, `motion-blur`), and any other shader runs
+as a dissolve. A shader whose name starts with `motion-blur-` runs the motion
+blur's software version with its own `angle` and `strength`, read from its
+uniform lines, so a copy of it runs the same way on every machine.
 `fx.list` says which as `runs`: `gpu`, `cpu` or `fade`.
 
 On Windows the mixer does not start GStreamer GL at all, and every shader
@@ -358,6 +361,7 @@ under the repository's licence:
 | `iris` | matte | | transition |
 | `ripple` | shader | | transition, with a software version |
 | `glitch-slice` | shader | | transition, with a software version |
+| `motion-blur` | shader | | transition, with a software version; a template to copy |
 
 They are written into the library the first time it is read, and again if a
 folder is deleted. `fx.remove` refuses them; `fx.set` turns one off.

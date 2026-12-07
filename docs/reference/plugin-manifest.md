@@ -281,6 +281,11 @@ capability, not the flag.
 `raw` means frames at canvas caps. `container` means a stream `decodebin` can
 open, which the core demuxes and decodes.
 
+A `filter` provide with `audio = "raw"` validates, and is how custom sound
+processing will plug in; the core does not yet start a filter from a plugin,
+so today it is written as a built in type, as
+[sound filters](sound-filters.md#your-own-sound-processing) shows.
+
 ## `share`
 
 ```toml

@@ -121,6 +121,70 @@ the `godwinmix` binary turns on by default. On steady white hiss it measured
 about 6 dB down; it does better on fans, hum and room noise, which is what it
 was trained on.
 
+## Your own sound processing
+
+A plugin manifest can already declare a filter that takes sound,
+`kind = "filter"` with `media = { video = "none", audio = "raw" }` (see
+[the plugin manifest](plugin-manifest.md#media)), but the core does not yet
+start a filter from a plugin: `filter.add` takes only the types on this page.
+
+Until it does, sound processing of your own is written the way these nine
+are: a type behind the `Dsp` trait in
+`crates/godwinmix-core/src/plugin/filters/audio/`, about forty lines. The
+mixer hands it interleaved samples from -1 to 1 on the thread that carries
+them, so it must not block, allocate per buffer or take a lock another
+thread holds. A worked example, a polarity flip that turns one channel
+upside down:
+
+1. `polarity.rs` beside `gain.rs`:
+
+   ```rust
+   //! `polarity/filter`: flip one channel upside down, for a microphone wired
+   //! out of phase.
+
+   use super::run::Dsp;
+   use super::values::num;
+   use crate::config::Params;
+   use anyhow::Result;
+
+   const KIND: &str = "polarity/filter";
+
+   #[derive(Default)]
+   pub struct Polarity {
+       /// 0 for every channel, 1 for the first, 2 for the second.
+       channel: usize,
+   }
+
+   impl Dsp for Polarity {
+       fn set(&mut self, params: &Params) -> Result<()> {
+           self.channel = num(KIND, params, &["channel"], 0.0, 0.0, 8.0)? as usize;
+           Ok(())
+       }
+
+       fn prepare(&mut self, _rate: u32, _channels: usize) {}
+
+       fn process(&mut self, samples: &mut [f32], channels: usize) {
+           for frame in samples.chunks_exact_mut(channels.max(1)) {
+               for (i, s) in frame.iter_mut().enumerate() {
+                   if self.channel == 0 || self.channel == i + 1 {
+                       *s = -*s;
+                   }
+               }
+           }
+       }
+   }
+   ```
+
+2. In `mod.rs`: `mod polarity;`, a manifest beside `GAIN`,
+   `pub const POLARITY: Manifest = manifest("polarity", "Flip a channel upside down", 0);`,
+   `&POLARITY` in the list `built_in` returns, and one arm in the match:
+   `t if POLARITY.is(t) => (&POLARITY, Box::<polarity::Polarity>::default()),`.
+3. A test beside it that feeds `process` a buffer and checks the samples, as
+   `gain.rs` does. `cargo test -p godwinmix-core polarity`.
+
+It is then `filter.add {"id": "flip", "type": "polarity/filter", "source":
+"mic", "params": {"channel": 2}}` like any other.
+
 ## Cost
 
 Measured as described in

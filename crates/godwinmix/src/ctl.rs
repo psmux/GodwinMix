@@ -23,6 +23,8 @@ mod ctl_rpc;
 mod ctl_template;
 #[path = "ctl_style.rs"]
 mod ctl_style;
+#[path = "ctl_sfx.rs"]
+mod ctl_sfx;
 #[path = "ctl_media.rs"]
 mod ctl_media;
 #[path = "ctl_backup.rs"]
@@ -106,6 +108,9 @@ pub enum Ctl {
     /// Buttons viewers can click on a channel's watch page.
     #[command(subcommand)]
     Link(ctl_style::LinkCmd),
+    /// The sound pad: list pads, import one, fire and stop them.
+    #[command(subcommand)]
+    Sfx(ctl_sfx::SfxCmd),
     /// Call any method by name, with its params as JSON or @file. The same
     /// door the web UI and the MCP server use.
     Rpc {
@@ -472,6 +477,7 @@ pub async fn run(base: &str, token: Option<&str>, cmd: Ctl) -> Result<()> {
         Ctl::Template(cmd) => ctl_template::run(api, cmd).await?,
         Ctl::Style(cmd) => ctl_style::style(api, cmd).await?,
         Ctl::Link(cmd) => ctl_style::link(api, cmd).await?,
+        Ctl::Sfx(cmd) => ctl_sfx::run(api, cmd).await?,
         Ctl::Rpc { method, params } => ctl_rpc::run(api, &method, ctl_rpc::params(params.as_deref())?).await?,
         Ctl::Ad { uri, at, return_to } => {
             let req = AdBreakRequest { uri: uri.clone(), at_running_time_ms: at, return_to };

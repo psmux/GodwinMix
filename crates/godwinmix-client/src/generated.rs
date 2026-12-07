@@ -7146,6 +7146,134 @@ pub type Severity2 = String;
 /// The values api_level 1 knows for [`Severity2`].
 pub const SEVERITY2_VALUES: &[&str] = &["critical", "info", "warning", "error"];
 
+/// Import a file into a new pad, or replace the file of a pad of that name.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxImportRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bus: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gain_db: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hotkey: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The pad's slug. Made from the label or the file name when left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// A path on the mixer's machine, or a file name in the media library.
+    pub path: String,
+}
+
+/// What `sfx.list` answers.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxList {
+    /// The file types `sfx.import` takes.
+    pub formats: Vec<String>,
+    pub pads: Vec<SfxPad>,
+    pub playing: Vec<SfxPlaying>,
+}
+
+/// One pad by name.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxNameRequest {
+    pub name: String,
+}
+
+/// One pad.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxPad {
+    /// The audio bus it plays into. Left out, it plays into the programme mix.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bus: Option<String>,
+    /// How long the file plays, once it has been read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    /// The file in the library's `sfx/` folder.
+    pub file: String,
+    /// Gain in dB, -60 to 12. 0 plays the file as it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gain_db: Option<f64>,
+    /// A key the UI fires it with, as a `KeyboardEvent.key` name: `F5`, `1`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hotkey: Option<String>,
+    /// What the button says.
+    pub label: String,
+    /// A slug: `applause`, `door-bell`.
+    pub name: String,
+}
+
+/// What `sfx.import` and `sfx.set` answer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxPadReply {
+    pub pad: SfxPad,
+}
+
+/// Fire a pad once.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxPlayRequest {
+    /// Play into this bus this time instead of the pad's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bus: Option<String>,
+    /// Gain in dB for this play instead of the pad's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gain_db: Option<f64>,
+    pub name: String,
+}
+
+/// One pad that is playing now.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxPlaying {
+    /// The bus it plays into, or none for the programme mix.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bus: Option<String>,
+    pub duration_ms: u64,
+    /// This one play: the pad's name and a count, `applause-3`.
+    pub id: String,
+    pub pad: String,
+}
+
+/// Change a pad in place. Only what is named moves; an empty `bus` or
+/// `hotkey` clears it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxSetRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bus: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gain_db: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hotkey: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub name: String,
+}
+
+/// Stop plays. With neither field, every pad that is playing stops.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxStopRequest {
+    /// One play, by the id `sfx.play` answered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// Every play of this pad.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+/// What `sfx.stop` answers: the ids of the plays that were cut.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SfxStopped {
+    pub stopped: Vec<String>,
+}
+
 /// One thing the governor stopped or slowed, and why.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -9302,6 +9430,12 @@ pub const METHODS: [MethodInfo; 310] = [
     MethodInfo { name: "setup.get", summary: "Where one piece stands, without starting anything.", scope: "read", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/setup")) },
     MethodInfo { name: "setup.list", summary: "Where each piece the mixer sets up on first use stands: the browser renderer (`web`) and every first party plugin this copy carries.", scope: "read", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/setup/list")) },
     MethodInfo { name: "setup.start", summary: "Set a piece up now, or join the set up already running, and answer at once with where it stands. Progress follows as `event/setup.changed`. Sources waiting on the piece start by themselves when it is ready.", scope: "operate", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/setup/start")) },
+    MethodInfo { name: "sfx.import", summary: "Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file.", scope: "operate", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/sfx/import")) },
+    MethodInfo { name: "sfx.list", summary: "Every sound pad, with its label, gain, bus and key, and the plays sounding now.", scope: "read", mutating: false, destructive: false, rest: Some(("GET", "/api/v1/sfx/list")) },
+    MethodInfo { name: "sfx.play", summary: "Fire a pad once into the programme mix, or its bus. Several can sound at once.", scope: "operate", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/sfx/play")) },
+    MethodInfo { name: "sfx.remove", summary: "Delete a pad and its file, stopping any play of it first.", scope: "operate", mutating: true, destructive: true, rest: Some(("POST", "/api/v1/sfx/remove")) },
+    MethodInfo { name: "sfx.set", summary: "Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it.", scope: "operate", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/sfx/set")) },
+    MethodInfo { name: "sfx.stop", summary: "Stop one play by id, every play of a pad by name, or with neither every pad sounding.", scope: "operate", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/sfx/stop")) },
     MethodInfo { name: "show.add", summary: "Make another show and start it: empty, a copy of a show (without its outputs, so nothing goes out twice), or from a project file.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/shows")) },
     MethodInfo { name: "show.add_many", summary: "Make many shows in one call, such as every channel of a headend. The whole batch is checked first. With dry_run (the default) nothing is made: the answer says what would be, what its renditions would cost and whether the governor would admit them. Without it, every show that fits is made and the rest are refused with why; a show is made whole or not at all.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/shows/add_many")) },
     MethodInfo { name: "show.close", summary: "Close a show from the page's tab row, as quitting closes the app: nothing of it is deleted. It stops, and stays stopped across a restart of the station, unless keep_running, when it carries on in the background. Refused for the last open show. show.open brings it back.", scope: "admin", mutating: true, destructive: false, rest: Some(("POST", "/api/v1/shows/{id}/close")) },
@@ -10990,6 +11124,36 @@ impl Client {
     /// Set a piece up now, or join the set up already running, and answer at once with where it stands. Progress follows as `event/setup.changed`. Sources waiting on the piece start by themselves when it is ready.
     pub async fn setup_start(&self, params: &SetupRequest2) -> Result<SetupStatus> {
         self.call("setup.start", params).await
+    }
+
+    /// Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file.
+    pub async fn sfx_import(&self, params: &SfxImportRequest) -> Result<SfxPadReply> {
+        self.call("sfx.import", params).await
+    }
+
+    /// Every sound pad, with its label, gain, bus and key, and the plays sounding now.
+    pub async fn sfx_list(&self) -> Result<SfxList> {
+        self.call("sfx.list", &serde_json::json!({})).await
+    }
+
+    /// Fire a pad once into the programme mix, or its bus. Several can sound at once.
+    pub async fn sfx_play(&self, params: &SfxPlayRequest) -> Result<SfxPlaying> {
+        self.call("sfx.play", params).await
+    }
+
+    /// Delete a pad and its file, stopping any play of it first.
+    pub async fn sfx_remove(&self, params: &SfxNameRequest) -> Result<SfxPadReply> {
+        self.call("sfx.remove", params).await
+    }
+
+    /// Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it.
+    pub async fn sfx_set(&self, params: &SfxSetRequest) -> Result<SfxPadReply> {
+        self.call("sfx.set", params).await
+    }
+
+    /// Stop one play by id, every play of a pad by name, or with neither every pad sounding.
+    pub async fn sfx_stop(&self, params: &SfxStopRequest) -> Result<SfxStopped> {
+        self.call("sfx.stop", params).await
     }
 
     /// Make another show and start it: empty, a copy of a show (without its outputs, so nothing goes out twice), or from a project file.
