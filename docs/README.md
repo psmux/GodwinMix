@@ -71,7 +71,8 @@ Start here if you have never run it.
   then with a model and what that costs
 * [Add a theme](how-to/add-a-theme.md) (planned)
 * [Write a preset](how-to/write-a-preset.md) (planned)
-* [Add a theme](how-to/add-a-theme.md)
+* [Add a theme](how-to/add-a-theme.md), or keep your own stylesheet on the core
+* [Put links under a channel's player](how-to/add-viewer-links.md)
 * [Make a preset](how-to/make-a-preset.md)
 * [Make a custom build](how-to/custom-build.md)
 * [Sign the Windows builds](how-to/sign-windows-builds.md) with the Certum cloud certificate, and test it on a tag that publishes nothing
@@ -232,6 +233,7 @@ Start here if you have never run it.
 * [Metrics](reference/metrics.md)
 * [Preview monitor status](reference/preview-monitor.md)
 * [The channel methods](reference/channels.md)
+* [Channel links](reference/channel-links.md): `channel.link.*`, what a viewer sees
 * [Reference: what a direct show takes in](reference/direct-inputs.md)
 * [Reference: the Flussonic facade](reference/flussonic-facade.md)
 * [Reference: headend channels, profiles and the scan](reference/headend-channels.md)
