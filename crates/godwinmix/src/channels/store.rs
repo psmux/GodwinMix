@@ -50,6 +50,9 @@ pub struct Record {
     /// What feeds it. Left out for an encoder, as before feeds existed.
     #[serde(default, skip_serializing_if = "super::feed::StoredFeed::is_encoder")]
     pub feed: super::feed::StoredFeed,
+    /// Links its viewers can click on its watch page.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<godwinmix_protocol::channel_links::ChannelLink>,
     /// Anything another part of the core keeps on a channel, such as its
     /// destinations, carried through untouched.
     #[serde(default, flatten)]
@@ -200,6 +203,13 @@ mod tests {
                 rendition: Some(RenditionChoice::Preset(godwinmix_protocol::rendition::PresetRef { preset: "youtube-720p30".into() })),
             }],
             feed: super::super::feed::StoredFeed::Programme { show: Some("main".into()), key: "programme".into() },
+            links: vec![godwinmix_protocol::channel_links::ChannelLink {
+                id: "give".into(),
+                label: "Give".into(),
+                url: "https://give.example/".into(),
+                shown: false,
+                place: godwinmix_protocol::channel_links::LinkPlace::Over,
+            }],
             extra: BTreeMap::new(),
         };
         record.extra.insert("later".into(), toml::Value::Array(vec![]));

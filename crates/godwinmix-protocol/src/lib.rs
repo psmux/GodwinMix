@@ -52,6 +52,7 @@ pub mod rendition;
 pub mod channels;
 pub mod channel_feed;
 pub mod channel_ingest;
+pub mod channel_links;
 pub mod error;
 pub mod feeds;
 pub mod fx;
@@ -84,6 +85,7 @@ pub mod shows;
 pub mod trace;
 pub mod transitions;
 pub mod types;
+pub mod ui_style;
 
 pub use action::{ActionKind, Actionable, ErrorAction};
 pub use error::{ErrorCode, RpcError};

@@ -184,6 +184,20 @@ gmx ctl source set strap --param fields.title="Engine Research"
 gmx ctl rpc scene.item.add @item.json          # any method, params as JSON or @file
 ```
 
+### The UI's stylesheet and viewer links
+
+```sh
+gmx ctl style set warm.css                     # the web UI's own CSS, after the theme
+gmx ctl style get                              # print it
+gmx ctl style reset                            # remove it
+gmx ctl link list sunday-service               # a channel's viewer page buttons
+gmx ctl link add sunday-service "Give online" https://example.org/give [--hidden] [--over]
+gmx ctl link show|hide|remove sunday-service give-online
+```
+
+See [Add a theme](../how-to/add-a-theme.md) and
+[Put buttons on a channel's viewer page](../how-to/add-viewer-links.md).
+
 `--param` takes a dotted name, so `fields.title` changes that one field and
 leaves the rest. See [graphic templates](graphic-templates.md).
 

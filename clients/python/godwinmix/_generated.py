@@ -619,6 +619,8 @@ class Channel(TypedDict, total=False):
     key_mode: KeyMode
     keys: List[ChannelKey]
     # The keys as hints, never the key itself: a read token sees only these.
+    links: List[ChannelLink]
+    # Links its viewers can click on its watch page. Changed by `channel.link.*`.
     name: str
     # What a person calls it.
     protocols: List[ChannelProtocol]
@@ -778,6 +780,59 @@ class ChannelKeyRevealRequest(TypedDict, total=False):
 
     id: str
     key: str
+
+class ChannelLink(TypedDict, total=False):
+    """One link on a channel."""
+
+    id: str
+    # A slug made from the label, unique on its channel.
+    label: str
+    # What the button says: `Give online`, `Order of service`.
+    place: LinkPlace
+    shown: bool
+    # Whether viewers see it now.
+    url: str
+    # Where it goes. Always `http://` or `https://`.
+
+class ChannelLinkAddRequest(TypedDict, total=False):
+    """`channel.link.add`."""
+
+    id: str
+    # The channel.
+    label: str
+    place: Union[LinkPlace, None]
+    # `below` the player (the default) or `over` it.
+    shown: Optional[bool]
+    # Shown to viewers straight away. True when left out.
+    url: str
+    # An `http://` or `https://` address.
+
+class ChannelLinkRemoveRequest(TypedDict, total=False):
+    """`channel.link.remove`."""
+
+    id: str
+    # The channel.
+    link: str
+    # The link's id.
+
+class ChannelLinkSetRequest(TypedDict, total=False):
+    """`channel.link.set`: only what is named moves."""
+
+    id: str
+    # The channel.
+    label: Optional[str]
+    link: str
+    # The link's id, from `channel.link.list`.
+    place: Union[LinkPlace, None]
+    shown: Optional[bool]
+    # Show it to viewers, or hide it, without forgetting it.
+    url: Optional[str]
+
+class ChannelLinks(TypedDict, total=False):
+    """What `channel.link.*` answers: the channel's links, in the order a viewer sees them."""
+
+    channel: str
+    links: List[ChannelLink]
 
 class ChannelList(TypedDict, total=False):
     """`channel.list`."""
@@ -5264,6 +5319,24 @@ class UiDefaults(TypedDict, total=False):
     theme: Optional[str]
     # A theme id the surface resolves, for example `dark` or `calm`.
 
+class UiStyle(TypedDict, total=False):
+    """What `ui.style.get` and `ui.style.set` answer."""
+
+    bytes: int
+    css: str
+    # The stylesheet as kept, empty when there is none.
+    href: str
+    # Where the page loads it from.
+    max_bytes: int
+    version: int
+    # Changes each time it is set, so a page can ask for the new one past its cache: `/custom.css?v=<version>`.
+
+class UiStyleSetRequest(TypedDict, total=False):
+    """`ui.style.set`."""
+
+    css: str
+    # The whole stylesheet. An empty one puts the theme back as it was.
+
 class Update(TypedDict, total=False):
     """One record as it was and as it is."""
 
@@ -5716,6 +5789,9 @@ Id = str
 # How a publisher gives its key.
 KeyMode = Literal['query', 'stream']
 
+# Where on the watch page a link's button sits.
+LinkPlace = Literal['below', 'over']
+
 # Which point `replay.mark` sets.
 MarkPoint = Literal['in', 'out']
 
@@ -5828,6 +5904,10 @@ METHODS = (
     {"name": "channel.key.add", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/channels/{id}/key/add"), "summary": 'Make another key for a channel, to give to one more person or encoder. The key is in this answer, and channel.key.reveal reads it again later.'},
     {"name": "channel.key.remove", "scope": "admin", "mutating": True, "destructive": True, "rest": ("POST", "/api/v1/channels/{id}/key/remove"), "summary": 'Take one key back. A publisher on air with it is cut off and the next one is turned away; the other keys are untouched.'},
     {"name": "channel.key.reveal", "scope": "admin", "mutating": False, "destructive": False, "rest": ("POST", "/api/v1/channels/{id}/key/reveal"), "summary": 'Read one key of a channel back, to give it to an encoder again. Admin only; a list shows only the last four characters. Each read is logged with who asked, never with the key.'},
+    {"name": "channel.link.add", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/channels/{id}/link/add"), "summary": "Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel."},
+    {"name": "channel.link.list", "scope": "read", "mutating": False, "destructive": False, "rest": ("POST", "/api/v1/channels/{id}/link/list"), "summary": "A channel's viewer links, shown or hidden, in the order a viewer sees them."},
+    {"name": "channel.link.remove", "scope": "admin", "mutating": True, "destructive": True, "rest": ("POST", "/api/v1/channels/{id}/link/remove"), "summary": 'Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead.'},
+    {"name": "channel.link.set", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/channels/{id}/link"), "summary": "Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves."},
     {"name": "channel.list", "scope": "read", "mutating": False, "destructive": False, "rest": ("GET", "/api/v1/channels"), "summary": "Every channel with its keys (as hints), what feeds it (this mixer's programme, an encoder, or an address it pulls) and how that is going, the address to publish to over each protocol it has on, and what is live on it; and which ingest ports are open and for which channels."},
     {"name": "channel.remove", "scope": "admin", "mutating": True, "destructive": True, "rest": ("DELETE", "/api/v1/channels/{id}"), "summary": 'Remove a channel and forget its keys. Sources it made that no scene holds go with it.'},
     {"name": "channel.set", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/channels/{id}/set"), "summary": 'Rename a channel, switch it on or off, or change its application name, whether its streams become sources, how its key is given, which protocols it takes (rtmp, srt, whip) or RTMPS and its port, or what feeds it (`feed`: programme, encoder, or pull with a url that is never read back). A port opens when the first channel needs it and closes when the last one stops. Only what is named moves.'},
@@ -6097,6 +6177,8 @@ METHODS = (
     {"name": "token.list", "scope": "admin", "mutating": False, "destructive": False, "rest": ("GET", "/api/v1/token/list"), "summary": 'Every device token: its id, label, scope and when it was made. Never a secret.'},
     {"name": "token.revoke", "scope": "admin", "mutating": True, "destructive": True, "rest": ("POST", "/api/v1/token/revoke"), "summary": "Take a device token back. The device's next call is refused, including on a connection it already has open."},
     {"name": "tool.call", "scope": "operate", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/tool/call"), "summary": "Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or the bare tool name when only one plugin has it."},
+    {"name": "ui.style.get", "scope": "read", "mutating": False, "destructive": False, "rest": ("GET", "/api/v1/ui/style/get"), "summary": "The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none."},
+    {"name": "ui.style.set", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/ui/style/set"), "summary": "Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was."},
     {"name": "user.add", "scope": "admin", "mutating": True, "destructive": False, "rest": ("POST", "/api/v1/user/add"), "summary": 'Make an account with a username, a role (view, operate or admin) and a password of at least 8 characters. The first account must be an admin, and once one exists the page asks everybody for a username and password instead of a token.'},
     {"name": "user.list", "scope": "admin", "mutating": False, "destructive": False, "rest": ("GET", "/api/v1/user/list"), "summary": 'Every account: its name, role, whether it is disabled, and how many sessions it has signed in. Never a password.'},
     {"name": "user.remove", "scope": "admin", "mutating": True, "destructive": True, "rest": ("POST", "/api/v1/user/remove"), "summary": 'Remove an account and end every session it has at once. The last admin cannot be removed while other accounts remain.'},
@@ -6565,6 +6647,70 @@ class GeneratedMethods:
         params["id"] = id
         params["key"] = key
         return await self._call("channel.key.reveal", params)
+
+    async def channel_link_add(
+        self,
+        id: str,
+        label: str,
+        url: str,
+        *,
+        place: Optional[Union[LinkPlace, None]] = None,
+        shown: Optional[bool] = None,
+    ) -> ChannelLinks:
+        """Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel."""
+        params: Dict[str, Any] = {}
+        params["id"] = id
+        params["label"] = label
+        params["url"] = url
+        if place is not None:
+            params["place"] = place
+        if shown is not None:
+            params["shown"] = shown
+        return await self._call("channel.link.add", params)
+
+    async def channel_link_list(
+        self,
+        id: str,
+    ) -> ChannelLinks:
+        """A channel's viewer links, shown or hidden, in the order a viewer sees them."""
+        params: Dict[str, Any] = {}
+        params["id"] = id
+        return await self._call("channel.link.list", params)
+
+    async def channel_link_remove(
+        self,
+        id: str,
+        link: str,
+    ) -> ChannelLinks:
+        """Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead."""
+        params: Dict[str, Any] = {}
+        params["id"] = id
+        params["link"] = link
+        return await self._call("channel.link.remove", params)
+
+    async def channel_link_set(
+        self,
+        id: str,
+        link: str,
+        *,
+        label: Optional[str] = None,
+        place: Optional[Union[LinkPlace, None]] = None,
+        shown: Optional[bool] = None,
+        url: Optional[str] = None,
+    ) -> ChannelLinks:
+        """Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves."""
+        params: Dict[str, Any] = {}
+        params["id"] = id
+        params["link"] = link
+        if label is not None:
+            params["label"] = label
+        if place is not None:
+            params["place"] = place
+        if shown is not None:
+            params["shown"] = shown
+        if url is not None:
+            params["url"] = url
+        return await self._call("channel.link.set", params)
 
     async def channel_list(
         self,
@@ -10371,6 +10517,22 @@ class GeneratedMethods:
         if source is not None:
             params["source"] = source
         return await self._call("tool.call", params)
+
+    async def ui_style_get(
+        self,
+    ) -> UiStyle:
+        """The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none."""
+        params: Dict[str, Any] = {}
+        return await self._call("ui.style.get", params)
+
+    async def ui_style_set(
+        self,
+        css: str,
+    ) -> UiStyle:
+        """Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was."""
+        params: Dict[str, Any] = {}
+        params["css"] = css
+        return await self._call("ui.style.set", params)
 
     async def user_add(
         self,

@@ -8,6 +8,7 @@ import { DEFAULT_MAP, loadMap } from "./keymap.js";
 import * as layout from "./layout.js";
 import { list as panelList } from "./registry.js";
 import { toast } from "./toast.js";
+import { customStyleField } from "./custom-style.js";
 import { settings, setSetting, onSettingsChanged, GALLERY_MODES, proposeGalleryMode } from "./settings.js";
 
 // ---------------------------------------------------------------- the modal
@@ -16,7 +17,7 @@ import { settings, setSetting, onSettingsChanged, GALLERY_MODES, proposeGalleryM
 // with `scene.preview.set`, and the last page to choose decides for every
 // client. The intro and the hint say so.
 export const SETTINGS_INTRO =
-  "This page: kept in this browser, except After Take, which the mixer keeps for every page. The mixer's own settings (picture, stream, folders, token) are in Mixer settings.";
+  "This page: kept in this browser, except After Take and your own stylesheet, which the mixer keeps for every page. The mixer's own settings (picture, stream, folders, token) are in Mixer settings.";
 export const AFTER_TAKE_HINT =
   "Mixer wide. The mixer keeps this choice, so it applies to every page and to a Take from a Stream Deck.";
 
@@ -48,6 +49,7 @@ export function openSettingsDialog(client, opts = {}) {
   simple.appendChild(
     field("Theme", select(allThemes().map((t) => [t.id, t.title]), currentTheme(), (v) => applyTheme(v)))
   );
+  simple.appendChild(customStyleField(client));
 
   simple.appendChild(
     field(

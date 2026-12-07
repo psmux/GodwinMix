@@ -52,6 +52,9 @@ encoder is live, a card under the tiles has:
 * the link, with **Copy**;
 * a QR code, which a phone on the same network scans to play it;
 * **Watch here**, a preview in the page where the browser plays HLS;
+* **Viewer page**, a page on the mixer that plays the link with the buttons
+  you add for viewers under it. See
+  [Put buttons on a channel's viewer page](add-viewer-links.md);
 * **Embed on a web page**: a `<video>` and a few lines that play the link on
   a page of your own, with hls.js from a CDN for browsers that need it.
 

@@ -1,6 +1,7 @@
 import { recordingState } from "../panels/outputs/recording.js";
 import { sourceFileTests } from "./source-files.js";
 import { mixerSettingsTests } from "./mixer-settings.js";
+import { styleLinkTests } from "./style-links.js";
 import { errorActionTests } from "./error-actions.js";
 import { sourceChooserTests } from "./source-chooser.js";
 import { textSourceTests } from "./text-sources.js";
@@ -3185,6 +3186,7 @@ tileLevelTests(test, eq, ok)
     console.error(e);
   })
   .then(() => mixerSettingsTests(test, eq, ok))
+  .then(() => styleLinkTests(test, eq, ok))
   .catch((e) => {
     failed += 1;
     line("fail", "the mixer settings suite threw: " + e.message);

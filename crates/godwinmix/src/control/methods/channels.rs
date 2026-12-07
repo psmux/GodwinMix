@@ -177,7 +177,7 @@ pub fn register_certificate(reg: &mut Registry<Call>) {
 }
 
 /// Run one piece of channel work on the blocking pool.
-async fn run<T, F>(call: &Call, work: F) -> Result<Value, RpcError>
+pub(super) async fn run<T, F>(call: &Call, work: F) -> Result<Value, RpcError>
 where
     T: serde::Serialize + Send + 'static,
     F: FnOnce(&crate::channels::Channels) -> Result<T, RpcError> + Send + 'static,

@@ -36,6 +36,7 @@ pub mod streams;
 mod upload;
 pub mod whep;
 pub mod whip;
+mod watch_links;
 pub mod ws;
 
 use godwinmix_protocol::error::{ErrorCode, RpcError};
@@ -421,6 +422,8 @@ pub fn router(app: AppState, snapshots: Arc<Tracker>) -> Router {
         // not the control token, so it sits outside every token check.
         .merge(whip::router(ctx.clone()))
         .merge(whep::router(ctx.clone()))
+        // A channel's viewer links, for the open watch page.
+        .merge(watch_links::router(ctx.clone()))
         // A guest's camera and return: the invite's key lets them in.
         .merge(crate::guests::router(ctx.clone()))
         .merge(legacy(ctx.clone(), max_upload))

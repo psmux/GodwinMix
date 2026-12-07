@@ -62,6 +62,10 @@ pub struct Channel {
     /// made before feeds existed is fed by an encoder.
     #[serde(default)]
     pub feed: ChannelFeed,
+    /// Links its viewers can click on its watch page. Changed by
+    /// `channel.link.*`.
+    #[serde(default)]
+    pub links: Vec<crate::channel_links::ChannelLink>,
 }
 
 /// One key, as a list shows it.

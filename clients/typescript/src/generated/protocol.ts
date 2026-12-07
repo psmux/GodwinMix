@@ -541,6 +541,7 @@ export interface Channel {
   id: string;
   key_mode: KeyMode;
   keys: ChannelKey[];
+  links?: ChannelLink[];
   name: string;
   protocols?: ChannelProtocol[];
   publish: ChannelPublish;
@@ -661,6 +662,49 @@ export interface ChannelKeyRemoveRequest {
 export interface ChannelKeyRevealRequest {
   id: string;
   key: string;
+}
+
+/** One link on a channel. */
+export interface ChannelLink {
+  id: string;
+  label: string;
+  place?: LinkPlace;
+  shown: boolean;
+  url: string;
+}
+
+/** `channel.link.add`. */
+export interface ChannelLinkAddRequest {
+  id: string;
+  label: string;
+  place?: LinkPlace | null;
+  shown?: boolean | null;
+  url: string;
+}
+
+/** `channel.link.remove`. */
+export interface ChannelLinkRemoveRequest {
+  id: string;
+  link: string;
+}
+
+/** `channel.link.set`: only what is named moves. */
+export interface ChannelLinkSetRequest {
+  id: string;
+  label?: string | null;
+  link: string;
+  place?: LinkPlace | null;
+  shown?: boolean | null;
+  url?: string | null;
+}
+
+/**
+ * What `channel.link.*` answers: the channel's links, in the order a viewer
+ * sees them.
+ */
+export interface ChannelLinks {
+  channel: string;
+  links: ChannelLink[];
 }
 
 /** `channel.list`. */
@@ -2356,6 +2400,9 @@ export interface Limits {
   max_idempotency_key_bytes: number;
   max_upload_bytes: number;
 }
+
+/** Where on the watch page a link's button sits. */
+export type LinkPlace = "below" | "over";
 
 /** One listener a channel needs, and whether it is open now. */
 export interface Listener {
@@ -4647,6 +4694,20 @@ export interface UiDefaults {
   theme?: string | null;
 }
 
+/** What `ui.style.get` and `ui.style.set` answer. */
+export interface UiStyle {
+  bytes: number;
+  css: string;
+  href: string;
+  max_bytes: number;
+  version: number;
+}
+
+/** `ui.style.set`. */
+export interface UiStyleSetRequest {
+  css: string;
+}
+
 /** One record as it was and as it is. */
 export interface Update {
   after: ProtocolRecord;
@@ -4957,6 +5018,10 @@ export interface MethodParams {
   "channel.key.add": ChannelKeyAddRequest;
   "channel.key.remove": ChannelKeyRemoveRequest;
   "channel.key.reveal": ChannelKeyRevealRequest;
+  "channel.link.add": ChannelLinkAddRequest;
+  "channel.link.list": IdRequest;
+  "channel.link.remove": ChannelLinkRemoveRequest;
+  "channel.link.set": ChannelLinkSetRequest;
   "channel.list": Record<string, never>;
   "channel.remove": IdRequest;
   "channel.set": ChannelSetRequest;
@@ -5226,6 +5291,8 @@ export interface MethodParams {
   "token.list": Record<string, never>;
   "token.revoke": TokenRevokeRequest;
   "tool.call": ToolCallRequest;
+  "ui.style.get": Record<string, never>;
+  "ui.style.set": UiStyleSetRequest;
   "user.add": UserAddRequest;
   "user.list": Record<string, never>;
   "user.remove": UserNameRequest;
@@ -5265,6 +5332,10 @@ export interface MethodResults {
   "channel.key.add": KeyAdded;
   "channel.key.remove": Channel;
   "channel.key.reveal": KeyRevealed;
+  "channel.link.add": ChannelLinks;
+  "channel.link.list": ChannelLinks;
+  "channel.link.remove": ChannelLinks;
+  "channel.link.set": ChannelLinks;
   "channel.list": ChannelList;
   "channel.remove": ChannelRemoved;
   "channel.set": Channel;
@@ -5534,6 +5605,8 @@ export interface MethodResults {
   "token.list": TokenList;
   "token.revoke": TokenRevoked;
   "tool.call": Record<string, unknown>;
+  "ui.style.get": UiStyle;
+  "ui.style.set": UiStyle;
   "user.add": UserChanged;
   "user.list": UserList;
   "user.remove": UserChanged;
@@ -5632,6 +5705,10 @@ export const METHODS: readonly MethodInfo[] = [
   { name: "channel.key.add", summary: "Make another key for a channel, to give to one more person or encoder. The key is in this answer, and channel.key.reveal reads it again later.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/channels/{id}/key/add" } },
   { name: "channel.key.remove", summary: "Take one key back. A publisher on air with it is cut off and the next one is turned away; the other keys are untouched.", scope: "admin", mutating: true, destructive: true, rest: { method: "POST", path: "/api/v1/channels/{id}/key/remove" } },
   { name: "channel.key.reveal", summary: "Read one key of a channel back, to give it to an encoder again. Admin only; a list shows only the last four characters. Each read is logged with who asked, never with the key.", scope: "admin", mutating: false, destructive: false, rest: { method: "POST", path: "/api/v1/channels/{id}/key/reveal" } },
+  { name: "channel.link.add", summary: "Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/channels/{id}/link/add" } },
+  { name: "channel.link.list", summary: "A channel's viewer links, shown or hidden, in the order a viewer sees them.", scope: "read", mutating: false, destructive: false, rest: { method: "POST", path: "/api/v1/channels/{id}/link/list" } },
+  { name: "channel.link.remove", summary: "Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead.", scope: "admin", mutating: true, destructive: true, rest: { method: "POST", path: "/api/v1/channels/{id}/link/remove" } },
+  { name: "channel.link.set", summary: "Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/channels/{id}/link" } },
   { name: "channel.list", summary: "Every channel with its keys (as hints), what feeds it (this mixer's programme, an encoder, or an address it pulls) and how that is going, the address to publish to over each protocol it has on, and what is live on it; and which ingest ports are open and for which channels.", scope: "read", mutating: false, destructive: false, rest: { method: "GET", path: "/api/v1/channels" } },
   { name: "channel.remove", summary: "Remove a channel and forget its keys. Sources it made that no scene holds go with it.", scope: "admin", mutating: true, destructive: true, rest: { method: "DELETE", path: "/api/v1/channels/{id}" } },
   { name: "channel.set", summary: "Rename a channel, switch it on or off, or change its application name, whether its streams become sources, how its key is given, which protocols it takes (rtmp, srt, whip) or RTMPS and its port, or what feeds it (`feed`: programme, encoder, or pull with a url that is never read back). A port opens when the first channel needs it and closes when the last one stops. Only what is named moves.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/channels/{id}/set" } },
@@ -5901,6 +5978,8 @@ export const METHODS: readonly MethodInfo[] = [
   { name: "token.list", summary: "Every device token: its id, label, scope and when it was made. Never a secret.", scope: "admin", mutating: false, destructive: false, rest: { method: "GET", path: "/api/v1/token/list" } },
   { name: "token.revoke", summary: "Take a device token back. The device's next call is refused, including on a connection it already has open.", scope: "admin", mutating: true, destructive: true, rest: { method: "POST", path: "/api/v1/token/revoke" } },
   { name: "tool.call", summary: "Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or the bare tool name when only one plugin has it.", scope: "operate", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/tool/call" } },
+  { name: "ui.style.get", summary: "The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none.", scope: "read", mutating: false, destructive: false, rest: { method: "GET", path: "/api/v1/ui/style/get" } },
+  { name: "ui.style.set", summary: "Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/ui/style/set" } },
   { name: "user.add", summary: "Make an account with a username, a role (view, operate or admin) and a password of at least 8 characters. The first account must be an admin, and once one exists the page asks everybody for a username and password instead of a token.", scope: "admin", mutating: true, destructive: false, rest: { method: "POST", path: "/api/v1/user/add" } },
   { name: "user.list", summary: "Every account: its name, role, whether it is disabled, and how many sessions it has signed in. Never a password.", scope: "admin", mutating: false, destructive: false, rest: { method: "GET", path: "/api/v1/user/list" } },
   { name: "user.remove", summary: "Remove an account and end every session it has at once. The last admin cannot be removed while other accounts remain.", scope: "admin", mutating: true, destructive: true, rest: { method: "POST", path: "/api/v1/user/remove" } },
@@ -6111,6 +6190,26 @@ export class GeneratedMethods {
   /** Read one key of a channel back, to give it to an encoder again. Admin only; a list shows only the last four characters. Each read is logged with who asked, never with the key. */
   channelKeyReveal(params: ChannelKeyRevealRequest): Promise<KeyRevealed> {
     return this._call("channel.key.reveal", params as unknown as Record<string, unknown>) as Promise<KeyRevealed>;
+  }
+
+  /** Add a link viewers can click on the channel's watch page: a label and an http or https address, shown at once unless `shown` is false, `below` the player or `over` it. Twelve at most on a channel. */
+  channelLinkAdd(params: ChannelLinkAddRequest): Promise<ChannelLinks> {
+    return this._call("channel.link.add", params as unknown as Record<string, unknown>) as Promise<ChannelLinks>;
+  }
+
+  /** A channel's viewer links, shown or hidden, in the order a viewer sees them. */
+  channelLinkList(params: IdRequest): Promise<ChannelLinks> {
+    return this._call("channel.link.list", params as unknown as Record<string, unknown>) as Promise<ChannelLinks>;
+  }
+
+  /** Take a viewer link off a channel for good. To take it off the page for now, set `shown` false with channel.link.set instead. */
+  channelLinkRemove(params: ChannelLinkRemoveRequest): Promise<ChannelLinks> {
+    return this._call("channel.link.remove", params as unknown as Record<string, unknown>) as Promise<ChannelLinks>;
+  }
+
+  /** Change a viewer link's label, address or place, or show or hide it with `shown`. Viewers watching now see the change within a few seconds. Only what is named moves. */
+  channelLinkSet(params: ChannelLinkSetRequest): Promise<ChannelLinks> {
+    return this._call("channel.link.set", params as unknown as Record<string, unknown>) as Promise<ChannelLinks>;
   }
 
   /** Every channel with its keys (as hints), what feeds it (this mixer's programme, an encoder, or an address it pulls) and how that is going, the address to publish to over each protocol it has on, and what is live on it; and which ingest ports are open and for which channels. */
@@ -7456,6 +7555,16 @@ export class GeneratedMethods {
   /** Call one of a plugin's tools, in MCP's shape. The name is `<plugin>/<tool>`, or the bare tool name when only one plugin has it. */
   toolCall(params: ToolCallRequest): Promise<Record<string, unknown>> {
     return this._call("tool.call", params as unknown as Record<string, unknown>) as Promise<Record<string, unknown>>;
+  }
+
+  /** The operator's own stylesheet for the web UI, applied after the theme on every page of this install. Empty when there is none. */
+  uiStyleGet(): Promise<UiStyle> {
+    return this._call("ui.style.get", {}) as Promise<UiStyle>;
+  }
+
+  /** Keep a stylesheet for the web UI, applied after the chosen theme on every page of this install: override the theme's custom properties (--accent, --bg and the rest) or add rules. 64 KiB at most. An empty `css` removes it and the theme is as it was. */
+  uiStyleSet(params: UiStyleSetRequest): Promise<UiStyle> {
+    return this._call("ui.style.set", params as unknown as Record<string, unknown>) as Promise<UiStyle>;
   }
 
   /** Make an account with a username, a role (view, operate or admin) and a password of at least 8 characters. The first account must be an admin, and once one exists the page asks everybody for a username and password instead of a token. */
