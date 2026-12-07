@@ -8,6 +8,9 @@ import { el } from '../../shell/dom.js';
 import { errorToast } from '../../shell/toast.js';
 
 const ACCEPT = '.wav,.mp3,.ogg,.flac,.m4a,audio/*';
+// Keys the page already answers (docs/reference/keyboard.md): a pad on one
+// of them would take a scene as well as fire.
+const TAKEN = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' ', 'f', 'F2', 'F10', 'F12', 'Delete', 'Enter', 'Escape', 'Tab', 'Backspace']);
 
 function typing(e) {
   const t = e.target;
@@ -101,7 +104,9 @@ export class SoundPads {
     bus.value = pad.bus || '';
     const hotkey = el('input', { value: pad.hotkey || '', placeholder: 'Key', 'aria-label': 'Hotkey', size: '4',
       onkeydown: e => { if (e.key.length === 1 || /^F\d+$/.test(e.key)) { e.preventDefault(); hotkey.value = e.key; } } });
-    const save = () => this.call('sfx.set', { name: pad.name, label: label.value, gain_db: Number(gain.value), bus: bus.value, hotkey: hotkey.value }, 'Save pad')
+    const save = () => TAKEN.has(hotkey.value.length === 1 ? hotkey.value.toLowerCase() : hotkey.value)
+      ? errorToast(new Error(`The page already uses ${hotkey.value === ' ' ? 'Space' : hotkey.value}. Pick a letter other than f, or F1, F3 to F9 or F11.`), 'Hotkey')
+      : this.call('sfx.set', { name: pad.name, label: label.value, gain_db: Number(gain.value), bus: bus.value, hotkey: hotkey.value }, 'Save pad')
       .then(() => { this.editing.replaceChildren(); this.load(); }).catch(() => {});
     const remove = () => this.call('sfx.remove', { name: pad.name }, 'Remove pad').then(() => { this.editing.replaceChildren(); this.load(); }).catch(() => {});
     this.editing.replaceChildren(el('div.sfx-form.row.wrap', {}, [label, gain, el('span.sm.dim', { text: 'dB' }), bus, hotkey,

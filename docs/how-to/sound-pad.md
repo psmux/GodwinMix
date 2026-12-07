@@ -20,7 +20,8 @@ The pad sits in the Audio panel, under the bus desk.
 3. Press the small button in a pad's corner (or right click the pad) to
    change its label, its gain in dB, the bus it plays into and its key.
    Pick **Programme** to play it into the programme mix.
-4. A key is any single key or F1 to F12. Press it anywhere on the page,
+4. A key is a letter or a function key. The keys the page already uses
+   (the digits, Space, `f`, F2, F10) are refused. Press it anywhere on the page,
    outside a text box, to fire the pad.
 5. **Stop all** cuts every pad that is sounding.
 
