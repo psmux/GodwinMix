@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.36 (2026-12-08)
 
 An operator can restyle the web UI from Settings without editing code, and a channel's viewers get a page with buttons the operator shows and hides during the stream.
 
