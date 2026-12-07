@@ -304,6 +304,8 @@ fn the_table_matches_the_scopes_in_the_protocol_document() {
             "scene.item.filter.remove",
             "scene.item.remove",
             "scene.remove",
+            // A pad deleted takes its sound file with it, like media.remove.
+            "sfx.remove",
             // A show removed takes its folder with it: its scenes, its
             // sources and its settings.
             "show.output.remove",

@@ -292,6 +292,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("panels/audio/chain.css", include_str!("../../../ui/panels/audio/chain.css")),
     ("panels/audio/desk.js", include_str!("../../../ui/panels/audio/desk.js")),
     ("panels/audio/desk.css", include_str!("../../../ui/panels/audio/desk.css")),
+    ("panels/audio/pads.js", include_str!("../../../ui/panels/audio/pads.js")),
     ("panels/audio/bus-strip.js", include_str!("../../../ui/panels/audio/bus-strip.js")),
     ("panels/audio/level.js", include_str!("../../../ui/panels/audio/level.js")),
     ("panels/audio/listen.js", include_str!("../../../ui/panels/audio/listen.js")),
