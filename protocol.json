@@ -15930,6 +15930,286 @@
         }
       ]
     },
+    "SfxImportRequest": {
+      "description": "Import a file into a new pad, or replace the file of a pad of that name.",
+      "properties": {
+        "bus": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gain_db": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hotkey": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The pad's slug. Made from the label or the file name when left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "A path on the mixer's machine, or a file name in the media library.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "SfxList": {
+      "description": "What `sfx.list` answers.",
+      "properties": {
+        "formats": {
+          "description": "The file types `sfx.import` takes.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pads": {
+          "items": {
+            "$ref": "#/$defs/SfxPad"
+          },
+          "type": "array"
+        },
+        "playing": {
+          "items": {
+            "$ref": "#/$defs/SfxPlaying"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "pads",
+        "playing",
+        "formats"
+      ],
+      "type": "object"
+    },
+    "SfxNameRequest": {
+      "description": "One pad by name.",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "SfxPad": {
+      "description": "One pad.",
+      "properties": {
+        "bus": {
+          "description": "The audio bus it plays into. Left out, it plays into the programme mix.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_ms": {
+          "description": "How long the file plays, once it has been read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "The file in the library's `sfx/` folder.",
+          "type": "string"
+        },
+        "gain_db": {
+          "default": 0.0,
+          "description": "Gain in dB, -60 to 12. 0 plays the file as it is.",
+          "format": "double",
+          "type": "number"
+        },
+        "hotkey": {
+          "description": "A key the UI fires it with, as a `KeyboardEvent.key` name: `F5`, `1`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "What the button says.",
+          "type": "string"
+        },
+        "name": {
+          "description": "A slug: `applause`, `door-bell`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "file"
+      ],
+      "type": "object"
+    },
+    "SfxPadReply": {
+      "description": "What `sfx.import` and `sfx.set` answer.",
+      "properties": {
+        "pad": {
+          "$ref": "#/$defs/SfxPad"
+        }
+      },
+      "required": [
+        "pad"
+      ],
+      "type": "object"
+    },
+    "SfxPlayRequest": {
+      "description": "Fire a pad once.",
+      "properties": {
+        "bus": {
+          "description": "Play into this bus this time instead of the pad's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gain_db": {
+          "description": "Gain in dB for this play instead of the pad's own.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "SfxPlaying": {
+      "description": "One pad that is playing now.",
+      "properties": {
+        "bus": {
+          "description": "The bus it plays into, or none for the programme mix.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_ms": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "description": "This one play: the pad's name and a count, `applause-3`.",
+          "type": "string"
+        },
+        "pad": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "pad",
+        "duration_ms"
+      ],
+      "type": "object"
+    },
+    "SfxSetRequest": {
+      "description": "Change a pad in place. Only what is named moves; an empty `bus` or\n`hotkey` clears it.",
+      "properties": {
+        "bus": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gain_db": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hotkey": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "SfxStopRequest": {
+      "description": "Stop plays. With neither field, every pad that is playing stops.",
+      "properties": {
+        "id": {
+          "description": "One play, by the id `sfx.play` answered.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Every play of this pad.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SfxStopped": {
+      "description": "What `sfx.stop` answers: the ids of the plays that were cut.",
+      "properties": {
+        "stopped": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "stopped"
+      ],
+      "type": "object"
+    },
     "ShedNote": {
       "description": "One thing the governor stopped or slowed, and why.",
       "properties": {
@@ -27087,6 +27367,164 @@
       "scope": "operate",
       "since": "1",
       "summary": "Set a piece up now, or join the set up already running, and answer at once with where it stands. Progress follows as `event/setup.changed`. Sources waiting on the piece start by themselves when it is ready."
+    },
+    {
+      "destructive": false,
+      "idempotent": false,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "import_sound_pad"
+      },
+      "mutating": true,
+      "name": "sfx.import",
+      "params": {
+        "$ref": "#/$defs/SfxImportRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/sfx/import"
+      },
+      "result": {
+        "$ref": "#/$defs/SfxPadReply"
+      },
+      "scope": "operate",
+      "since": "1",
+      "summary": "Import a wav, mp3, ogg, flac or m4a file into a pad. A pad of that name gets the new file."
+    },
+    {
+      "destructive": false,
+      "idempotent": true,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "profile": "search",
+        "readOnlyHint": true,
+        "tool": "list_sound_pads"
+      },
+      "mutating": false,
+      "name": "sfx.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "rest": {
+        "method": "GET",
+        "path": "/api/v1/sfx/list"
+      },
+      "result": {
+        "$ref": "#/$defs/SfxList"
+      },
+      "scope": "read",
+      "since": "1",
+      "summary": "Every sound pad, with its label, gain, bus and key, and the plays sounding now."
+    },
+    {
+      "destructive": false,
+      "idempotent": false,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "play_sound_pad"
+      },
+      "mutating": true,
+      "name": "sfx.play",
+      "params": {
+        "$ref": "#/$defs/SfxPlayRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/sfx/play"
+      },
+      "result": {
+        "$ref": "#/$defs/SfxPlaying"
+      },
+      "scope": "operate",
+      "since": "1",
+      "summary": "Fire a pad once into the programme mix, or its bus. Several can sound at once."
+    },
+    {
+      "destructive": true,
+      "idempotent": true,
+      "mcp": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "remove_sound_pad"
+      },
+      "mutating": true,
+      "name": "sfx.remove",
+      "params": {
+        "$ref": "#/$defs/SfxNameRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/sfx/remove"
+      },
+      "result": {
+        "$ref": "#/$defs/SfxPadReply"
+      },
+      "scope": "operate",
+      "since": "1",
+      "summary": "Delete a pad and its file, stopping any play of it first."
+    },
+    {
+      "destructive": false,
+      "idempotent": true,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "set_sound_pad"
+      },
+      "mutating": true,
+      "name": "sfx.set",
+      "params": {
+        "$ref": "#/$defs/SfxSetRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/sfx/set"
+      },
+      "result": {
+        "$ref": "#/$defs/SfxPadReply"
+      },
+      "scope": "operate",
+      "since": "1",
+      "summary": "Change a pad's label, gain, bus or hotkey. Only what is named moves; an empty bus or hotkey clears it."
+    },
+    {
+      "destructive": false,
+      "idempotent": true,
+      "mcp": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "profile": "search",
+        "readOnlyHint": false,
+        "tool": "stop_sound_pad"
+      },
+      "mutating": true,
+      "name": "sfx.stop",
+      "params": {
+        "$ref": "#/$defs/SfxStopRequest"
+      },
+      "rest": {
+        "method": "POST",
+        "path": "/api/v1/sfx/stop"
+      },
+      "result": {
+        "$ref": "#/$defs/SfxStopped"
+      },
+      "scope": "operate",
+      "since": "1",
+      "summary": "Stop one play by id, every play of a pad by name, or with neither every pad sounding."
     },
     {
       "destructive": false,
