@@ -32,6 +32,7 @@ pub mod config;
 mod filters;
 pub(crate) mod fx;
 mod lut;
+mod sfx;
 pub(crate) mod gallery;
 pub mod lifecycle;
 pub mod network;
@@ -103,6 +104,7 @@ pub fn registry() -> Registry<Call> {
     templates::register(&mut reg);
     fx::register(&mut reg);
     lut::register(&mut reg);
+    sfx::register(&mut reg);
     gallery::register(&mut reg);
     tasks::register(&mut reg);
     agent::register(&mut reg);

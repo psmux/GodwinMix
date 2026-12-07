@@ -34,6 +34,8 @@ pub struct SfxAnswer {
     /// For a play, the one just started; for a stop, the ids cut.
     pub started: Option<SfxPlaying>,
     pub stopped: Vec<String>,
+    /// The programme's audio format, which a pad's file is read into.
+    pub caps: Option<gstreamer::Caps>,
 }
 
 /// dB to the linear gain an audiomixer pad's `volume` takes (0 to 10).

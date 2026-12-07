@@ -58,7 +58,8 @@ impl Mixer {
                 Ok(SfxAnswer::default())
             }
         };
-        let outcome = outcome.map(|a| SfxAnswer { playing: self.sfx.playing(), ..a });
+        let caps = Some(self.canvas.audio());
+        let outcome = outcome.map(|a| SfxAnswer { playing: self.sfx.playing(), caps, ..a });
         if let Some(reply) = reply {
             let _ = reply.send(outcome);
         }
