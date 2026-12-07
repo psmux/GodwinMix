@@ -3,7 +3,7 @@
 //! is read.
 //!
 //! About 280 KB in all, 86 KB of it media and the rest previews: four clips at 640x360 in VP9 (a light leak, bokeh, a
-//! glitch with alpha and a film burn), one PNG matte and two shaders, every
+//! glitch with alpha and a film burn), one PNG matte and three shaders, every
 //! one made for this project (`dev/make-starter-fx.py`), each with its
 //! preview still, strip and loop. Written out rather than read from inside the
 //! binary because GStreamer opens a file, and only when its folder is
@@ -53,6 +53,7 @@ pub const STARTER: &[Starter] = &[
     item!("iris", "iris.png"),
     item!("ripple", "ripple.glsl"),
     item!("glitch-slice", "glitch-slice.glsl"),
+    item!("motion-blur", "motion-blur.glsl"),
 ];
 
 /// Whether `name` is one of the starter set.

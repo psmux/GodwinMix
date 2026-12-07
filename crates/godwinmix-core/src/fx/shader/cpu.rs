@@ -9,18 +9,43 @@
 
 use super::super::frame::Pic;
 use crate::overlay::blend::Planes;
+use std::sync::Arc;
+
+#[path = "cpu_motion.rs"]
+pub mod motion;
 
 /// One frame of a transition: the old picture, the frame holding the new
 /// one (written in place), and the progress.
-pub type Shader = fn(&Pic<'_>, &mut Planes<'_>, f64);
+pub type Shader = Arc<dyn Fn(&Pic<'_>, &mut Planes<'_>, f64) + Send + Sync>;
 
-/// The software version of a shipped shader, by the name it ships under.
+/// The software version of a shipped shader, by the name it ships under,
+/// as it ships.
 pub fn find(name: &str) -> Option<Shader> {
+    find_in(name, "")
+}
+
+/// The software version of a shader, read with its own source: a copy of
+/// `motion-blur` under a name that starts with it keeps its own angle and
+/// strength.
+pub fn find_in(name: &str, source: &str) -> Option<Shader> {
     match name {
-        "glitch-slice" => Some(glitch_slice),
-        "ripple" => Some(ripple),
+        "glitch-slice" => Some(Arc::new(glitch_slice)),
+        "ripple" => Some(Arc::new(ripple)),
+        n if is_motion(n) => {
+            let m = motion::Motion::from_source(source);
+            Some(Arc::new(move |old: &Pic<'_>, f: &mut Planes<'_>, t: f64| motion::draw(m, old, f, t)))
+        }
         _ => None,
     }
+}
+
+/// Whether a shader of this name has a software version.
+pub fn has(name: &str) -> bool {
+    matches!(name, "glitch-slice" | "ripple") || is_motion(name)
+}
+
+fn is_motion(name: &str) -> bool {
+    name == "motion-blur" || name.starts_with("motion-blur-")
 }
 
 fn hash(n: f32) -> f32 {

@@ -1,0 +1,15 @@
+name = "Motion blur"
+kind = "transition"
+file = "motion-blur.glsl"
+description = "The old scene smears and slides out to the right while the new one comes in sharp. A template: copy it and change angle and strength."
+tags = ["shader", "motion", "blur", "push", "template"]
+origin = "shipped"
+
+[transition]
+look = "shader"
+blend = "normal"
+duration_ms = 700
+transition = true
+effect = false
+licence = "Apache-2.0"
+source = "written for GodwinMix in the gl-transitions form"
