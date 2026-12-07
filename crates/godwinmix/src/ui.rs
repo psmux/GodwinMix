@@ -1452,6 +1452,7 @@ mod tests {
         // it is fetched.
         let mut reachable = eager_set();
         reachable.extend(closure_of("panels/composer/composer.js"));
+        reachable.extend(closure_of("panels/audio/pads.js"));
         reachable.extend(closure_of("panels/scenes/more.js"));
         reachable.extend(closure_of("panels/scenes/fix.js"));
         reachable.extend(closure_of("panels/scenes/marks.js"));
