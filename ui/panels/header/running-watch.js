@@ -14,9 +14,30 @@
 
 import { fmtDuration } from "../../shell/dom.js";
 import { destinationsPill } from "./destinations.js";
-import { runningThings, longestLive, outgoing } from "./running-model.js";
+import { runningThings, longestLive, outgoing, keptRunning } from "./running-model.js";
 
 const REREAD_MS = 10000;
+
+// When a page of this mixer was last open in this browser, so the banner can
+// tell a stream that kept coming in while nobody was here from one that
+// started since. Per origin, which is per mixer.
+const SEEN = "gmx.running.seen";
+
+function lastSeen() {
+  try {
+    return Number(localStorage.getItem(SEEN)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function noteSeen() {
+  try {
+    localStorage.setItem(SEEN, String(Date.now()));
+  } catch {
+    // No storage: an encoder that kept sending is not mentioned.
+  }
+}
 
 // The panel's and the banner's look, put in once with this module rather
 // than in base.css, which every page waits for.
@@ -39,6 +60,7 @@ export function watchRunning(client, pill) {
   let read = false;
   let lastRead = 0;
   let looked = false;
+  const seenBefore = lastSeen();
   let clock = { secs: undefined, at: 0 };
   const release = client.listen ? client.listen("channel.*") : () => {};
 
@@ -74,10 +96,12 @@ export function watchRunning(client, pill) {
     pill.setAttribute("aria-label", `${text}. What is running`);
     pill.classList.toggle("live", live);
     pill.classList.toggle("failed", base.kind === "failed");
+    if (state.connected) noteSeen();
     if (sent.length && Date.now() - lastRead > REREAD_MS) load();
     if (!looked && read && state.connected && state.outputs) {
       looked = true;
-      if (items.length) import("./banner.js").then((m) => m.showBanner(client, items));
+      const kept = keptRunning(items, seenBefore);
+      if (kept.length) import("./banner.js").then((m) => m.showBanner(client, kept));
     }
   }
 

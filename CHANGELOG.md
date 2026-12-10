@@ -16,6 +16,7 @@ A mixer reached through a proxy or a NAT can tell encoders the address they real
 A fresh studio can show its first encoder without anyone placing it.
 
 * `[scenes] auto_add_first_input = true` puts the first input to go live into the first scene, as `scene.item.add` would, while that scene is empty and no scene places a source. Off by default.
+* The first visit to a studio whose encoder was already sending showed "Still receiving from before" with a red "See what is running" button, though nothing had been left running. A stream coming in now raises that banner only when it was already coming in the last time a page of this mixer was open in that browser; anything going out raises it as before.
 
 ## 0.3.36 (2026-12-08)
 

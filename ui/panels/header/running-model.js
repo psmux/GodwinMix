@@ -162,3 +162,14 @@ export function longestLive(items) {
   const secs = items.filter((i) => i.live && i.since_secs !== undefined).map((i) => i.since_secs);
   return secs.length ? Math.max(...secs) : undefined;
 }
+
+/**
+ * What is worth the banner that says something kept running from before:
+ * everything going out, and a stream coming in only when it was already
+ * coming in the last time a page of this mixer was open here (`seen`, ms
+ * since 1970, 0 when never). An encoder that started since, or one met on
+ * the first visit, is what the person came to see, not something left on.
+ */
+export function keptRunning(items, seen, now = Date.now()) {
+  return items.filter((i) => i.kind !== "ingest" || (seen > 0 && now - (i.since_secs || 0) * 1000 < seen));
+}
