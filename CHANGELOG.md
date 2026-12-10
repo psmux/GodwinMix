@@ -13,6 +13,10 @@ A mixer reached through a proxy or a NAT can tell encoders the address they real
 * `[ingest.channel_names]` names channels by application name, `live = "Sunday service"`. The channel, and the input its stream becomes, are shown with that name. A rename with `channel.set` holds until the table gives the channel a new name.
 * The input a channel's `main` stream becomes is named after the channel alone, "Sunday service" rather than "Sunday service main", and the alert a source raises when its plugin says it is degraded or failing names the source by its name rather than its id.
 
+A mixer that sits idle most of the day can leave its media side off until something needs it.
+
+* `[runtime] lazy_media = true` starts the mixer with its control port, channels and ingest listener only: no show process, so no programme pipeline, encoders, preview renderers or encoder calibration. A channel stream going live, a studio client connecting or any call to the show wakes it, and it stops again once no stream is live, no client is connected and nothing is going out for `lazy_media_linger_seconds` (60 by default). Idle on a test machine it holds 41 MB in 45 threads against 180 MB in 103, and the first picture of a publish reaches the programme in about 1.5 seconds from cold. A machine with no stored calibration runs it 30 seconds after the first wake. `dev/lazy-media.sh` checks it end to end. Off by default.
+
 A fresh studio can show its first encoder without anyone placing it.
 
 * `[scenes] auto_add_first_input = true` puts the first input to go live into the first scene, as `scene.item.add` would, while that scene is empty and no scene places a source. Off by default.

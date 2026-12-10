@@ -39,6 +39,7 @@ impl Channels {
     /// Make a live stream a source, or find the one it already has.
     pub(super) fn adopt(&self, record: &Record, stream: &str, relay: &str) {
         let id = slug(&format!("{}-{}", record.app, stream));
+        self.target().ready();
         let exists = self.target().has_source(&id).unwrap_or(false);
         if !exists {
             let mut cfg = SourceConfig::bare(&id, "");

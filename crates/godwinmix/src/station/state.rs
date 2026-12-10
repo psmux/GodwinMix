@@ -91,6 +91,8 @@ pub struct Station {
     pub switches: super::switch::Switches,
     /// The Flussonic config this station follows, in headend mode.
     pub headend: OnceLock<std::sync::Weak<crate::headend::Headend>>,
+    /// `[runtime] lazy_media`: who starts and stops the shows when it is on.
+    pub lazy: OnceLock<Arc<super::lazy::Lazy>>,
     /// The headend channels the station keeps itself, read on first use.
     pub native: OnceLock<Arc<crate::headend::native::Native>>,
     /// What the station says of itself for a show that is not running.
@@ -123,6 +125,7 @@ impl Station {
             list_cache: Default::default(),
             switches: Default::default(),
             headend: OnceLock::new(),
+            lazy: OnceLock::new(),
             native: OnceLock::new(),
             alone: OnceLock::new(),
         })

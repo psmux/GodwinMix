@@ -33,6 +33,7 @@ pub mod packager;
 pub mod list;
 pub mod methods;
 mod metrics;
+mod lazy;
 mod programme;
 mod project;
 pub mod relay;

@@ -48,13 +48,17 @@ impl Station {
             };
             (p.addr.subscribe(), p.state)
         };
+        if let Some(lazy) = self.lazy.get() {
+            lazy.touch();
+        }
         if let Some(addr) = *rx.borrow() {
             return Ok(addr);
         }
         if self.is_direct(id) {
             return Err(direct(id));
         }
-        if matches!(state, ShowState::Stopped | ShowState::Failed) {
+        let woken = matches!(state, ShowState::Stopped) && self.lazy.get().is_some_and(|l| l.sleeps(id) && l.wake());
+        if !woken && matches!(state, ShowState::Stopped | ShowState::Failed) {
             return Err(not_running(id, state, self.procs.lock().get(id).and_then(|p| p.error.clone())));
         }
         let waited = tokio::time::timeout(START_WAIT, rx.wait_for(Option::is_some)).await;

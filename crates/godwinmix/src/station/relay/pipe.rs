@@ -53,6 +53,7 @@ pub fn up(m: Message) -> Option<Up> {
 
 pub async fn upgrade(st: Arc<Station>, ws: WebSocketUpgrade, uri: Uri, headers: HeaderMap) -> Response {
     let show = super::show_in(uri.query()).unwrap_or_else(|| st.first());
+    let client = st.lazy.get().map(|l| l.client());
     let addr = match st.addr_of(&show).await {
         Ok(a) => a,
         Err(e) => return super::http::refusal(&e),
@@ -64,7 +65,10 @@ pub async fn upgrade(st: Arc<Station>, ws: WebSocketUpgrade, uri: Uri, headers: 
             return super::http::refusal(&err);
         }
     };
-    ws.on_upgrade(move |client| pump(client, upstream))
+    ws.on_upgrade(move |socket| async move {
+        let _client = client;
+        pump(socket, upstream).await
+    })
 }
 
 async fn pump(client: WebSocket, upstream: Upstream) {

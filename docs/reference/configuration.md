@@ -320,6 +320,93 @@ shed outputs, sent as `event/health` when they change.
 
 `docs/reference/show-health.md` has every threshold and what each costs.
 
+## `[ingest]`
+
+What encoders are told, for a mixer they reach through something else: a
+proxy, a NAT, a name in DNS. Every place the studio shows where to publish
+(the channels panel, its copy buttons, `channel.list` and `channel.get`)
+uses these instead of this machine's own address and port. Each channel adds
+its own part as usual. Unset, nothing changes.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `advertise_rtmp` | unset | the RTMP server part, for example `"rtmp://live.example.com"`. A channel adds `/<app>` |
+| `advertise_rtmps` | unset | the RTMPS server part, for example `"rtmps://live.example.com:1936"`. A channel adds `/<app>` |
+| `advertise_srt` | unset | the SRT server part, for example `"srt://live.example.com:9000"`. A channel adds `?streamid=<app>/<key>` (or `<app>/main&passphrase=<key>` when its key is not the stream name) |
+
+`channel.list` carries what is set under `advertise`, and `hosts` then lists
+the advertised hosts rather than this machine's addresses.
+
+### `[ingest.channel_names]`
+
+The name each channel is shown with, by its application name:
+
+```toml
+[ingest.channel_names]
+live = "Sunday service"
+```
+
+The channel and the input its stream becomes are shown with that name
+everywhere: the channels list, the scene sources and the alerts. An input
+from the stream `main`, which is what an encoder sends unless told
+otherwise, takes the channel's name alone; another stream adds its own
+name after it. The name is applied at start whenever it differs from the
+one this table gave last time, so a rename with `channel.set` holds until
+the table gives the channel a new name.
+
+## `[ui]` `show_ingest_ports`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `show_ingest_ports` | true | false hides the "Open ports" line and every port number in the channels panel, for a mixer whose encoders use the `[ingest]` addresses. `channel.list` says `show_ports: false` |
+
+## `[scenes]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `auto_add_first_input` | false | in a fresh studio, where the first scene is empty and no scene places a source, the first input to go live is put into the first scene, as `scene.item.add` would. Once anything is placed, by this or by a person, it does nothing more |
+
+## `[runtime]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `lazy_media` | false | start with no media running. See below |
+| `lazy_media_linger_seconds` | 60 | how long the media side stays up after the last input and the last studio client are gone |
+
+With `lazy_media` on, the mixer starts with its control port, its channels
+and the ingest listener, and nothing else: no show process, so no programme
+pipeline, no encoders, no preview renderers, and no encoder calibration. The
+first of these wakes the show:
+
+* a channel stream goes live (its input is added once the show is up);
+* a studio client opens its connection (`/rpc`, or a preview or sound
+  stream);
+* anything else asks the show for something over the API.
+
+Once no stream is live, no studio client is connected, nothing is going out
+(no output streaming and no recording) and nothing has asked the show for
+anything for `lazy_media_linger_seconds`, the show is stopped again. A show stopped from the shows panel stays stopped: lazy media wakes
+only the shows it put to sleep. A machine with no stored encoder calibration
+runs it once, 30 seconds after the first wake rather than beside the show's
+own start, so it does not hold up the first picture.
+
+Measured with a release build on a 28 core x86 machine that had other work on
+it, one default channel, the ingest plugin installed, no publisher and no
+client (`dev/lazy-media.sh` checks all of this and prints the numbers):
+
+| | Default | `lazy_media = true` |
+|---|---|---|
+| Resident memory, the mixer and its children | 180 MB | 41 MB |
+| Threads | 103 | 45 |
+| Encoder calibration at idle | runs at start | none |
+| First RTMP packet to the picture on the programme | 1.7 s (show already running) | 1.3 to 1.6 s (show asleep) |
+
+Of the 41 MB, the ingest listener is about 9 MB and the station about 32 MB,
+of which some 7 MB is its own memory and the rest clean pages of the program
+and its libraries, which every instance of the same binary on a machine
+shares. The control port's runtime starts one thread per core, 29 of the 45
+here; `TOKIO_WORKER_THREADS=2` in the environment takes the idle count to 19.
+
 ## `[[sources]]`
 
 One table per source. Sources added over the API are written to

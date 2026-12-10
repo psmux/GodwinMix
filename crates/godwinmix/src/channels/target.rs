@@ -26,6 +26,9 @@ pub trait Programme: Send + Sync {
     fn add_source(&self, cfg: SourceConfig) -> Result<(), String>;
     /// Take it away, as `source.remove` does.
     fn remove_source(&self, id: &str);
+    /// Wait until the programme can take a source: a show that was asleep
+    /// is woken and started. Nothing to wait for by default.
+    fn ready(&self) {}
     /// Its backup rule, if it has one, to keep while the source is gone.
     fn rule_of(&self, _id: &str) -> Option<OnLoss> {
         None

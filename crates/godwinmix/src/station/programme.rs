@@ -31,6 +31,14 @@ impl FirstShow {
 }
 
 impl Programme for FirstShow {
+    fn ready(&self) {
+        // Wakes a show lazy media put to sleep, and waits while it starts.
+        if let Some(st) = self.station.upgrade() {
+            let id = st.first();
+            let _ = self.runtime.block_on(st.addr_of(&id));
+        }
+    }
+
     fn has_source(&self, id: &str) -> Option<bool> {
         let list = self.ask("source.list", json!({})).ok()?;
         let rows = list.get("sources").and_then(Value::as_array).or_else(|| list.as_array())?.clone();

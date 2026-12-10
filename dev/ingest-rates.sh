@@ -89,7 +89,7 @@ KEY="$(rpc channel.key.add '{"channel":"live","label":"rates"}' | python3 -c 'im
 
 # The average luma of the programme now, 0 when there is no snapshot.
 brightness() {
-  curl -fsS --max-time 5 "${AUTH[@]}" "$BASE/api/v1/snapshot/program" -o "$WORK/p.jpg" 2>/dev/null || { echo 0; return; }
+  curl -fsS --max-time 5 "${AUTH[@]}" "$BASE/api/v1/snapshot/program?force=true" -o "$WORK/p.jpg" 2>/dev/null || { echo 0; return; }
   ffmpeg -hide_banner -loglevel error -i "$WORK/p.jpg" -vf signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=- -f null - 2>/dev/null \
     | sed -n 's/.*YAVG=\([0-9.]*\).*/\1/p' | head -1 | cut -d. -f1
 }

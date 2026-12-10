@@ -64,6 +64,9 @@ async fn next_up(rx: &mut Option<SplitStream<Upstream>>) -> Option<Up> {
 
 impl Relay {
     async fn serve(mut self, socket: WebSocket) {
+        // A studio connection wakes the shows lazy media put to sleep, and
+        // keeps them up while it is open.
+        let _client = self.st.lazy.get().map(|l| l.client());
         let (mut c_tx, mut c_rx) = socket.split();
         let mut up_rx: Option<SplitStream<Upstream>> = None;
         let mut events = self.st.events.subscribe();

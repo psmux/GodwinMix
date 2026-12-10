@@ -571,3 +571,31 @@ queue_secs = 6.0
 # main = ["scenes", "multiview"]
 # sidebar = ["sources"]
 # footer = ["alerts", "outputs"]
+
+# A mixer reached through a proxy, a NAT or a name in DNS can tell encoders
+# the address they really use. Each channel adds its own part: `/<app>` for
+# RTMP and RTMPS, `?streamid=<app>/<key>` for SRT. `[ingest.channel_names]`
+# shows a channel, and the input its stream becomes, under a name of yours.
+# `show_ingest_ports = false` hides this machine's ingest port numbers.
+# docs/reference/configuration.md has every key.
+#
+# [ingest]
+# advertise_rtmp = "rtmp://live.example.com"
+# advertise_rtmps = "rtmps://live.example.com:1936"
+# advertise_srt = "srt://live.example.com:9000"
+#
+# [ingest.channel_names]
+# live = "Sunday service"
+#
+# [ui]
+# show_ingest_ports = false
+#
+# Put the first input to go live into the empty first scene of a fresh studio.
+# [scenes]
+# auto_add_first_input = true
+#
+# Run no media at all until a stream or a studio client needs it, and stop it
+# again a minute after the last one goes.
+# [runtime]
+# lazy_media = true
+# lazy_media_linger_seconds = 60

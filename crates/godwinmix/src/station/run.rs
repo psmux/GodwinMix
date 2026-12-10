@@ -77,11 +77,17 @@ pub async fn run(opts: Options) -> Result<()> {
     // HTTPS with (`child::command`).
     let tls = crate::tls::start(&cfg, &bind, &opts.config, &events);
     let ingest = open_channels(&st, &cfg, &opts.config, events);
-    render.begin();
-    let starting: Vec<String> = match opts.mixing {
+    let mut starting: Vec<String> = match opts.mixing {
         true => st.registry.lock().records.iter().filter(|r| !r.stopped && r.compositing).map(|r| r.id.clone()).collect(),
         false => Vec::new(),
     };
+    if cfg.runtime.lazy_media && opts.mixing {
+        // No show and no calibration until a stream or a client needs them.
+        let linger = std::time::Duration::from_secs(cfg.runtime.lazy_media_linger_seconds);
+        let _ = st.lazy.set(super::lazy::Lazy::start(&st, std::mem::take(&mut starting), linger));
+    } else {
+        render.begin();
+    }
     for id in &starting {
         supervise::start(&st, id);
     }

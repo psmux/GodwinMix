@@ -273,6 +273,11 @@ impl Channels {
         }
     }
 
+    /// Whether any channel stream is live now.
+    pub fn receiving(&self) -> bool {
+        self.live.lock().iter().any(|l| l.state == "live")
+    }
+
     /// What the live streams bring in, as last counted, in kbit/s.
     pub fn ingress_kbps(&self) -> u32 {
         let live = self.live.lock();
