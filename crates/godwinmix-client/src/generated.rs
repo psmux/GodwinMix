@@ -1330,6 +1330,10 @@ pub struct ChannelLinks {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ChannelList {
+    /// The server part encoders are given for `rtmp`, `rtmps` and `srt`, from
+    /// `[ingest]` in the config, in place of this machine's own address and
+    /// port. A protocol not here uses `hosts` and its port.
+    pub advertise: BTreeMap<String, Value>,
     /// The certificate RTMPS answers with, when there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub certificate: Option<CertificateInfo>,
@@ -1340,6 +1344,10 @@ pub struct ChannelList {
     /// mixer has open for ingest, and the channels each is open for.
     pub listeners: Vec<Listener>,
     pub rtmp: RtmpInfo,
+    /// False when the config hides the ingest ports (`[ui]
+    /// show_ingest_ports = false`): a client shows no port numbers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_ports: Option<bool>,
 }
 
 /// `headend.channel.remove` and `headend.channel.follow`.
@@ -8601,6 +8609,11 @@ pub struct UiDefaults {
     /// The preset that set these, so a surface knows one has been applied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
+    /// False hides the ports this mixer listens on for encoders (the "Open
+    /// ports" line and every port number in the channels panel), for a mixer
+    /// whose encoders reach it through advertised addresses instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_ingest_ports: Option<bool>,
     /// A theme id the surface resolves, for example `dark` or `calm`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,

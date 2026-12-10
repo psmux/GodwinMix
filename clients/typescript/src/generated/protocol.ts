@@ -709,11 +709,13 @@ export interface ChannelLinks {
 
 /** `channel.list`. */
 export interface ChannelList {
+  advertise?: Record<string, unknown>;
   certificate?: CertificateInfo | null;
   channels: Channel[];
   hosts?: string[];
   listeners?: Listener[];
   rtmp: RtmpInfo;
+  show_ports?: boolean;
 }
 
 /** `headend.channel.remove` and `headend.channel.follow`. */
@@ -4767,6 +4769,7 @@ export interface UiDefaults {
   gallery?: string | null;
   layout?: Record<string, unknown>;
   preset?: string | null;
+  show_ingest_ports?: boolean | null;
   theme?: string | null;
 }
 

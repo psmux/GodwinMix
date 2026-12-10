@@ -837,6 +837,8 @@ class ChannelLinks(TypedDict, total=False):
 class ChannelList(TypedDict, total=False):
     """`channel.list`."""
 
+    advertise: Dict[str, Any]
+    # The server part encoders are given for `rtmp`, `rtmps` and `srt`, from `[ingest]` in the config, in place of this machine's own address and port. A protocol not here uses `hosts` and its port.
     certificate: Union[CertificateInfo, None]
     # The certificate RTMPS answers with, when there is one.
     channels: List[Channel]
@@ -845,6 +847,8 @@ class ChannelList(TypedDict, total=False):
     listeners: List[Listener]
     # Every listener a channel needs, open or not, and why: the ports this mixer has open for ingest, and the channels each is open for.
     rtmp: RtmpInfo
+    show_ports: bool
+    # False when the config hides the ingest ports (`[ui] show_ingest_ports = false`): a client shows no port numbers.
 
 class ChannelNames(TypedDict, total=False):
     """`headend.channel.remove` and `headend.channel.follow`."""
@@ -5405,6 +5409,8 @@ class UiDefaults(TypedDict, total=False):
     # Slot to panels, top to bottom. Empty means the surface's own default.
     preset: Optional[str]
     # The preset that set these, so a surface knows one has been applied.
+    show_ingest_ports: Optional[bool]
+    # False hides the ports this mixer listens on for encoders (the "Open ports" line and every port number in the channels panel), for a mixer whose encoders reach it through advertised addresses instead.
     theme: Optional[str]
     # A theme id the surface resolves, for example `dark` or `calm`.
 
