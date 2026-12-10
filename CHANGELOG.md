@@ -13,6 +13,10 @@ A mixer reached through a proxy or a NAT can tell encoders the address they real
 * `[ingest.channel_names]` names channels by application name, `live = "Sunday service"`. The channel, and the input its stream becomes, are shown with that name. A rename with `channel.set` holds until the table gives the channel a new name.
 * The input a channel's `main` stream becomes is named after the channel alone, "Sunday service" rather than "Sunday service main", and the alert a source raises when its plugin says it is degraded or failing names the source by its name rather than its id.
 
+A fresh studio can show its first encoder without anyone placing it.
+
+* `[scenes] auto_add_first_input = true` puts the first input to go live into the first scene, as `scene.item.add` would, while that scene is empty and no scene places a source. Off by default.
+
 ## 0.3.36 (2026-12-08)
 
 An operator can restyle the web UI from Settings without editing code, and a channel's viewers get a page with buttons the operator shows and hides during the stream.

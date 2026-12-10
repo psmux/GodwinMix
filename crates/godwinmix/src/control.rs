@@ -21,6 +21,7 @@
 
 pub mod call;
 mod clip_leave;
+pub mod first_input;
 mod fx_rest;
 mod lut_rest;
 pub mod history;
@@ -332,6 +333,7 @@ fn channels_for(
     let own = !path.as_os_str().is_empty() && !crate::station::show::under_station();
     let runtime = own.then(|| Config::runtime_store_path(&path));
     let ports = crate::channels::Ports::from_config(cfg);
+    first_input::configure(cfg.scenes.auto_add_first_input);
     crate::channels::Channels::open(
         runtime,
         ports,
@@ -1697,6 +1699,7 @@ pub async fn serve_with(
     snapshots.see_programme_through(state.preview.clone());
     spawn_background(state.clone());
     clip_leave::spawn(state.clone(), snapshots.clone());
+    first_input::spawn(state.clone(), snapshots.clone());
     state.feeds.start(crate::feeds::Ctx { app: state.clone(), snapshots: snapshots.clone() });
     godwinmix_core::vitals::spawn(state.mixer.clone(), snapshots.clone());
     let observe = crate::observe::router(observe_state(&state));
