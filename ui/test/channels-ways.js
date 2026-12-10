@@ -25,6 +25,15 @@ export async function waysTests(test, eq, ok, stub, card, view) {
     eq(byName.url, "srt://h:9000?streamid=sun/KEY", "the key is the stream name, and no passphrase");
   });
 
+  test("an advertised server part stands in for this machine's address and port", () => {
+    const model = { listeners: [{ protocol: "srt", port: 20002 }], advertise: { rtmp: "rtmp://live.example.com", srt: "srt://live.example.com:9000" } };
+    eq(ways.baseFor(model, c, "rtmp", "10.0.0.5"), "rtmp://live.example.com");
+    eq(ways.baseFor(model, c, "srt", "10.0.0.5"), "srt://live.example.com:9000");
+    eq(ways.baseFor(model, c, "rtmps", "10.0.0.5"), "rtmps://10.0.0.5:443", "a protocol not advertised keeps the machine's own");
+    const f = ways.waysFields("srt", { ...c, key_mode: "stream" }, "KEY", ways.baseFor(model, c, "srt", "10.0.0.5"));
+    eq(f.url, "srt://live.example.com:9000?streamid=sun/KEY");
+  });
+
   test("WHIP is one URL on the page's port and the key as the bearer token", () => {
     const f = ways.waysFields("whip", c, "KEY", "http://10.0.0.5:8080");
     eq(f.rows, [["WHIP URL", "http://10.0.0.5:8080/whip/sun/main", false], ["Bearer token", "KEY", true]]);

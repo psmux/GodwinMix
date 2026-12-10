@@ -32,6 +32,10 @@ export class Channels {
     this.listeners = (answer && answer.listeners) || [];
     this.hosts = (answer && answer.hosts) || [];
     this.certificate = (answer && answer.certificate) || null;
+    // Addresses the config advertises in place of this machine's own, and
+    // whether port numbers are shown at all.
+    this.advertise = (answer && answer.advertise) || {};
+    this.showPorts = !(answer && answer.show_ports === false);
     for (const c of (answer && answer.channels) || []) this.put(c);
   }
 

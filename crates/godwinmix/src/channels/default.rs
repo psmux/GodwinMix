@@ -81,7 +81,7 @@ impl Channels {
     }
 }
 
-fn record() -> Record {
+pub(super) fn record() -> Record {
     Record {
         id: ID.into(),
         name: NAME.into(),
@@ -97,6 +97,7 @@ fn record() -> Record {
         destinations: Vec::new(),
         feed: Default::default(),
         links: Vec::new(),
+        config_name: None,
         extra: Default::default(),
     }
 }

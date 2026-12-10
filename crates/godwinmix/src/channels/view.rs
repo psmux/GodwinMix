@@ -15,7 +15,10 @@ impl Channels {
 
     pub(super) fn view(&self, r: &Record) -> Channel {
         let addresses = self.addresses(r, &net::first_address());
-        let server = format!("rtmp://{}:{}/{}", net::first_address(), self.port.load(Ordering::Relaxed), keys::in_url(&r.app));
+        let server = match self.ports.ingest.advertised("rtmp") {
+            Some(base) => format!("{base}/{}", keys::in_url(&r.app)),
+            None => format!("rtmp://{}:{}/{}", net::first_address(), self.port.load(Ordering::Relaxed), keys::in_url(&r.app)),
+        };
         let example = match r.key_mode {
             KeyMode::Query => format!("{server}/main?psk=<key>"),
             KeyMode::Stream => format!("{server}/<key>"),
@@ -53,8 +56,12 @@ impl Channels {
     fn addresses(&self, r: &Record, host: &str) -> Vec<PublishAddress> {
         let (app, rtmp) = (keys::in_url(&r.app), self.port.load(Ordering::Relaxed));
         let by_name = r.key_mode == KeyMode::Stream;
+        // An advertised server part, from `[ingest]`, stands in for this
+        // machine's own address and port; the channel's own part follows it.
+        let advertised = |scheme: &str| self.ports.ingest.advertised(scheme).map(str::to_string);
         let rtmp_like = |scheme: &str, port: u16| {
-            let server = format!("{scheme}://{host}:{port}/{app}");
+            let base = advertised(scheme).unwrap_or_else(|| format!("{scheme}://{host}:{port}"));
+            let server = format!("{base}/{app}");
             let example = if by_name { format!("{server}/<key>") } else { format!("{server}/main?psk=<key>") };
             PublishAddress { protocol: scheme.into(), server, example }
         };
@@ -66,7 +73,7 @@ impl Channels {
             out.push(rtmp_like("rtmps", r.rtmps.port));
         }
         if r.protocols.contains(&ChannelProtocol::Srt) {
-            let server = format!("srt://{host}:{}", self.ports.srt);
+            let server = advertised("srt").unwrap_or_else(|| format!("srt://{host}:{}", self.ports.srt));
             let example = if by_name {
                 format!("{server}?streamid={app}/<key>")
             } else {

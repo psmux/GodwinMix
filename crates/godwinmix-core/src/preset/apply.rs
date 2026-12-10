@@ -58,6 +58,7 @@ pub fn run(preset: &Preset, plan: &Plan) -> Result<Applied> {
         theme: Some(plan.theme.clone()),
         gallery: plan.gallery.clone(),
         layout: plan.layout.clone(),
+        show_ingest_ports: merged.ui.show_ingest_ports,
     };
     let store = write_ui(&plan.config_path, &ui, &plan.surface)?;
     wrote.push(store);

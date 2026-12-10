@@ -34,6 +34,8 @@ export function portOf(model, protocol, channel) {
 
 /** The address a protocol starts with on one host: `srt://10.0.0.5:9000`. */
 export function baseFor(model, channel, protocol, host) {
+  const advertised = model.advertise && model.advertise[protocol];
+  if (advertised) return advertised;
   const scheme = protocol === "whip" ? "http" : protocol;
   return `${scheme}://${host}:${portOf(model, protocol, channel)}`;
 }

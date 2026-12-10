@@ -177,6 +177,23 @@ pub struct ChannelList {
     /// The certificate RTMPS answers with, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificate: Option<CertificateInfo>,
+    /// The server part encoders are given for `rtmp`, `rtmps` and `srt`, from
+    /// `[ingest]` in the config, in place of this machine's own address and
+    /// port. A protocol not here uses `hosts` and its port.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub advertise: std::collections::BTreeMap<String, String>,
+    /// False when the config hides the ingest ports (`[ui]
+    /// show_ingest_ports = false`): a client shows no port numbers.
+    #[serde(default = "shown", skip_serializing_if = "is_shown")]
+    pub show_ports: bool,
+}
+
+fn shown() -> bool {
+    true
+}
+
+fn is_shown(v: &bool) -> bool {
+    *v
 }
 
 /// The RTMP port every channel shares.

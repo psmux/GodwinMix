@@ -6377,6 +6377,9 @@ mod tests {
         let _ = gst::init();
         let err = Mixer::build(crate::config::Config {
             nodes: Default::default(),
+            ingest: Default::default(),
+            scenes: Default::default(),
+            runtime: Default::default(),
             canvas: Default::default(),
             program: Default::default(),
             multiview: Default::default(),
@@ -6414,6 +6417,9 @@ mod tests {
     pub(super) fn programme_config(graphics: crate::config::Accel) -> crate::config::Config {
         let mut cfg = crate::config::Config {
             nodes: Default::default(),
+            ingest: Default::default(),
+            scenes: Default::default(),
+            runtime: Default::default(),
             canvas: crate::config::Canvas {
                 width: 320,
                 height: 180,

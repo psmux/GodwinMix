@@ -30,6 +30,7 @@ fn channel(id: &str) -> Channel {
         destinations: Vec::new(),
         feed: Default::default(),
         links: Vec::new(),
+        config_name: None,
         extra: BTreeMap::new(),
     }
 }

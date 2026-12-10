@@ -39,6 +39,7 @@ pub(crate) mod keys;
 mod kept_rules;
 mod links;
 mod live;
+mod names;
 mod tracks;
 mod newkey;
 pub mod local;
@@ -188,6 +189,7 @@ impl Channels {
             return channels;
         }
         channels.make_default(godwinmix_core::plugin::loader::get(PLUGIN).is_some());
+        channels.apply_config_names();
         channels.hand_over(false);
         events::start(&channels);
         channels
@@ -243,8 +245,31 @@ impl Channels {
             channels: records.iter().map(|r| self.view(r)).collect(),
             rtmp: self.rtmp(),
             listeners: self.listener_rows(),
-            hosts: net::hosts(),
+            hosts: self.hosts(),
             certificate: self.certificate.lock().clone(),
+            advertise: ["rtmp", "rtmps", "srt"]
+                .into_iter()
+                .filter_map(|p| self.ports.ingest.advertised(p).map(|a| (p.to_string(), a.to_string())))
+                .collect(),
+            show_ports: self.ports.show_ports,
+        }
+    }
+
+    /// Where encoders reach this mixer: the hosts of the advertised addresses
+    /// when the config sets any, else this machine's own addresses.
+    fn hosts(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for p in ["rtmp", "rtmps", "srt"] {
+            if let Some(host) = self.ports.ingest.advertised(p).and_then(advertised_host) {
+                if !out.contains(&host) {
+                    out.push(host);
+                }
+            }
+        }
+        if out.is_empty() {
+            net::hosts()
+        } else {
+            out
         }
     }
 
@@ -277,6 +302,36 @@ impl Channels {
         } else {
             Some(net::why_not_listening(PLUGIN))
         };
-        RtmpInfo { port, urls: net::urls(port), listening, problem }
+        let urls = match self.ports.ingest.advertised("rtmp") {
+            Some(a) => vec![a.to_string()],
+            None => net::urls(port),
+        };
+        RtmpInfo { port, urls, listening, problem }
+    }
+}
+
+/// The host in `scheme://host[:port][/..]`.
+fn advertised_host(url: &str) -> Option<String> {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let authority = rest.split(['/', '?']).next()?;
+    let host = if let Some(v6) = authority.strip_prefix('[') {
+        v6.split(']').next()?
+    } else {
+        authority.rsplit_once(':').map_or(authority, |(h, _)| h)
+    };
+    (!host.is_empty()).then(|| host.to_string())
+}
+
+#[cfg(test)]
+mod advertised_tests {
+    use super::advertised_host;
+
+    #[test]
+    fn the_host_of_an_advertised_address() {
+        assert_eq!(advertised_host("rtmp://live.example.com").as_deref(), Some("live.example.com"));
+        assert_eq!(advertised_host("rtmps://live.example.com:1936").as_deref(), Some("live.example.com"));
+        assert_eq!(advertised_host("srt://192.0.2.7:9000").as_deref(), Some("192.0.2.7"));
+        assert_eq!(advertised_host("rtmp://[2001:db8::1]:1935/x").as_deref(), Some("2001:db8::1"));
+        assert_eq!(advertised_host("rtmp://"), None);
     }
 }

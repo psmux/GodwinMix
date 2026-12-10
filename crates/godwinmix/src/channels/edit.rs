@@ -51,6 +51,7 @@ impl Channels {
                 destinations: Vec::new(),
                 feed: Default::default(),
                 links: Vec::new(),
+                config_name: None,
                 extra: Default::default(),
             };
             records.push(record.clone());

@@ -473,6 +473,11 @@ pub struct UiDefaults {
     /// Slot to panels, top to bottom. Empty means the surface's own default.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub layout: std::collections::BTreeMap<String, Vec<String>>,
+    /// False hides the ports this mixer listens on for encoders (the "Open
+    /// ports" line and every port number in the channels panel), for a mixer
+    /// whose encoders reach it through advertised addresses instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_ingest_ports: Option<bool>,
 }
 
 impl UiDefaults {

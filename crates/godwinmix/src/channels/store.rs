@@ -53,6 +53,11 @@ pub struct Record {
     /// Links its viewers can click on its watch page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<godwinmix_protocol::channel_links::ChannelLink>,
+    /// The name `[ingest.channel_names]` last gave this channel. The config's
+    /// name is applied when it differs from this, so a rename with
+    /// `channel.set` holds until the config names the channel anew.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config_name: Option<String>,
     /// Anything another part of the core keeps on a channel, such as its
     /// destinations, carried through untouched.
     #[serde(default, flatten)]
@@ -192,6 +197,7 @@ mod tests {
             }],
             auto_sources: vec![],
             auto_rules: Default::default(),
+            config_name: None,
             destinations: vec![DestinationRecord {
                 id: "youtube".into(),
                 platform: "youtube".into(),

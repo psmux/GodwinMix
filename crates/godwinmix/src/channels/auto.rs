@@ -18,6 +18,17 @@ use super::{Channels, Live, Record};
 /// The source type that reads a channel's stream.
 const SOURCE_TYPE: &str = "ingest/rtmp";
 
+/// The name a channel's stream is shown with as an input: the channel's own
+/// name for the stream an encoder sends by default (`main`), and the
+/// channel's name and the stream's for any other.
+pub(super) fn source_name(channel: &str, stream: &str) -> String {
+    if stream == "main" {
+        channel.to_string()
+    } else {
+        format!("{channel} {stream}")
+    }
+}
+
 impl Channels {
     /// Does anything still want this source: a scene that places it, or the
     /// programme showing it bare?
@@ -32,7 +43,7 @@ impl Channels {
         if !exists {
             let mut cfg = SourceConfig::bare(&id, "");
             cfg.type_id = Some(SOURCE_TYPE.into());
-            cfg.name = Some(format!("{} {stream}", record.name));
+            cfg.name = Some(source_name(&record.name, stream));
             cfg.params.insert("relay".into(), toml::Value::String(relay.to_string()));
             cfg.params.insert("stream".into(), toml::Value::String(format!("{}/{stream}", record.app)));
             cfg.on_loss = self.kept_rule(&record.id, &id);

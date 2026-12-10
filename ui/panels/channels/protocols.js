@@ -24,7 +24,7 @@ export function waysSection(view, channel) {
   const port = el("input.chn-mono.chn-port", { type: "number", min: 1, max: 65535, value: rtmps.port || 443, "aria-label": "RTMPS port" });
   const cert = certificate(view);
   const extra = el("div.chn-rtmps", { hidden: !rtmps.enabled }, [
-    el("label.chn-portline", {}, [el("span", { text: "Port" }), port, el("small.chn-dim", { text: "443 is what encoders expect. Below 1024 some systems need the mixer to run as an administrator." })]),
+    el("label.chn-portline", view.model && view.model.showPorts === false ? { style: "display:none" } : {}, [el("span", { text: "Port" }), port, el("small.chn-dim", { text: "443 is what encoders expect. Below 1024 some systems need the mixer to run as an administrator." })]),
     cert.node,
   ]);
   secure.box.addEventListener("change", () => { extra.hidden = !secure.box.checked; });

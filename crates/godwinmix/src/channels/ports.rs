@@ -5,7 +5,7 @@
 //! the control port, and when the plugin is not running says for every
 //! protocol a channel wants that nothing is listening and what to do.
 
-use godwinmix_core::config::Config;
+use godwinmix_core::config::{Config, IngestConfig};
 use godwinmix_protocol::channel_ingest::{ChannelProtocol, Listener};
 use serde_json::Value;
 
@@ -13,11 +13,16 @@ use super::{net, Channels, Record, PLUGIN};
 
 /// The ports from the settings, so an address can be shown for a listener
 /// that is not open yet.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Ports {
     pub rtmp: u16,
     pub srt: u16,
     pub control: u16,
+    /// `[ingest]`: the addresses encoders are given in place of this
+    /// machine's own, and the names channels are shown with.
+    pub ingest: IngestConfig,
+    /// `[ui] show_ingest_ports`, true when unset.
+    pub show_ports: bool,
 }
 
 impl Ports {
@@ -32,13 +37,19 @@ impl Ports {
                 .unwrap_or(default)
         };
         let control = cfg.control.bind.rsplit(':').next().and_then(|p| p.parse().ok()).unwrap_or(8080);
-        Ports { rtmp: setting("rtmp_port", 1935), srt: setting("srt_port", 9000), control }
+        Ports {
+            rtmp: setting("rtmp_port", 1935),
+            srt: setting("srt_port", 9000),
+            control,
+            ingest: cfg.ingest.clone(),
+            show_ports: cfg.ui.show_ingest_ports.unwrap_or(true),
+        }
     }
 }
 
 impl Default for Ports {
     fn default() -> Ports {
-        Ports { rtmp: 1935, srt: 9000, control: 8080 }
+        Ports { rtmp: 1935, srt: 9000, control: 8080, ingest: IngestConfig::default(), show_ports: true }
     }
 }
 

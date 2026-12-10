@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub mod first_run;
+pub mod front;
+pub use front::{IngestConfig, RuntimeConfig, ScenesConfig};
 pub mod edit;
 pub mod keys;
 mod rate;
@@ -103,6 +105,16 @@ pub struct Config {
     /// so an operator can set it by hand. See `crate::preset`.
     #[serde(default)]
     pub ui: UiDefaults,
+    /// The addresses encoders are given and the names channels are shown
+    /// with. See `config::front` and `docs/reference/configuration.md`.
+    #[serde(default, skip_serializing_if = "IngestConfig::is_default")]
+    pub ingest: IngestConfig,
+    /// What a fresh studio does with its first input.
+    #[serde(default, skip_serializing_if = "ScenesConfig::is_default")]
+    pub scenes: ScenesConfig,
+    /// Whether the media side waits until something needs it.
+    #[serde(default, skip_serializing_if = "RuntimeConfig::is_default")]
+    pub runtime: RuntimeConfig,
     /// Every other top level table. Without this a plugin's section was
     /// silently dropped, which is the closed schema the audit named.
     #[serde(flatten, default)]
@@ -2248,6 +2260,9 @@ sidecar = \"/opt/b\"\n").unwrap();
     fn odd_canvas_is_rejected() {
         let mut cfg = Config {
             nodes: Default::default(),
+            ingest: Default::default(),
+            scenes: Default::default(),
+            runtime: Default::default(),
             canvas: Canvas { width: 1921, height: 1080, fps: crate::config::FrameRate::whole(30), sample_rate: 48000, channels: 2 },
             program: Default::default(),
             multiview: Default::default(),

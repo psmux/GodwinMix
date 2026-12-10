@@ -174,6 +174,7 @@ export class ChannelsView {
     }
     this.head.hidden = false;
     this.addButton.hidden = false;
+    this.ports.hidden = this.model.showPorts === false;
     const problems = portProblems(this.model.listeners);
     write(this.portsOpen, "textContent", openPorts(this.model.listeners));
     write(this.portsBad, "textContent", problems.join(" "));
