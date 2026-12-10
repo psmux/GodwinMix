@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+An encoder at any frame rate shows its picture.
+
+* A channel stream slower than the canvas, such as 25 fps into a 30 fps canvas, had sound and no picture: the alert said the source was degraded and the log repeated "the feed pipeline failed: Internal data stream error". The shared feed only drops frames, so it could never raise 25 to 30, and the canvas rate after it refused anything slower. The feed now passes a rate at or below the canvas as it comes and drops anything above it, and each reader fills the gaps up to its own canvas as before. 23.976, 24, 25, 29.97, 30, 50, 59.94, 60 and a variable rate all reach the programme.
+
 ## 0.3.36 (2026-12-08)
 
 An operator can restyle the web UI from Settings without editing code, and a channel's viewers get a page with buttons the operator shows and hides during the stream.

@@ -67,6 +67,9 @@ fn publish(
     // holds nothing, and the bus adds no frame of delay to anyone.
     if let Some(rate) = pipeline.by_name(&format!("{id}-vrate")) {
         rate.set_property("drop-only", true);
+        if let Some(caps) = pipeline.by_name(&format!("{id}-vcaps")) {
+            up_to_canvas_rate(&caps);
+        }
     }
     let sink = crate::gstutil::make("gmxbussink", &format!("{id}-bus-sink{tag}"))?;
     sink.set_property("bus-name", name.to_string());
@@ -86,6 +89,26 @@ fn publish(
         gst::PadProbeReturn::Ok
     });
     Ok(())
+}
+
+/// Let the feed's picture through at its own rate when that is at or below
+/// the canvas rate, and at the canvas rate when it is above.
+///
+/// A `videorate` that only drops can never raise a rate, so the canvas's
+/// fixed rate after it refused anything slower: a 25 fps encoder into a
+/// 30 fps canvas failed to negotiate and the channel had sound and no
+/// picture. Each reader's own normaliser fills the gaps up to its canvas,
+/// so the bus can carry 25, 23.976 or a variable rate as it comes.
+pub(crate) fn up_to_canvas_rate(capsfilter: &gst::Element) {
+    let mut caps = capsfilter.property::<gst::Caps>("caps");
+    let Some(canvas) = caps.structure(0).and_then(|s| s.get::<gst::Fraction>("framerate").ok()) else {
+        return;
+    };
+    let range = gst::FractionRange::new(gst::Fraction::new(0, 1), canvas);
+    if let Some(s) = caps.make_mut().structure_mut(0) {
+        s.set("framerate", range);
+    }
+    capsfilter.set_property("caps", &caps);
 }
 
 /// Time each frame from the normaliser's entry to the bus sink, matched by

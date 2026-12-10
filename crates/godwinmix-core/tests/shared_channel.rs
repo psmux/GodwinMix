@@ -5,6 +5,7 @@
 //! it declares `share = { bus = "channel", params = ["stream"], scope =
 //! ["relay"] }` and sends Matroska with a picture and a tone. Each start is
 //! logged, so the tests can count how many times the stream was decoded.
+//! `SHARECHAN_FPS` sets the picture's rate, 30/1 when unset.
 
 #![cfg(unix)]
 
@@ -32,7 +33,7 @@ while IFS= read -r line; do
         echo "open $$" >> "$SHAREBARS_LOG"
         gst-launch-1.0 -q matroskamux name=mux streamable=true ! fdsink fd=1 \
           videotestsrc is-live=true pattern=ball \
-          ! video/x-raw,format=I420,width=640,height=360,framerate=30/1 ! queue ! mux. \
+          ! video/x-raw,format=I420,width=640,height=360,framerate=${SHARECHAN_FPS:-30/1} ! queue ! mux. \
           audiotestsrc is-live=true wave=sine \
           ! audio/x-raw,format=S16LE,rate=48000,channels=2 ! queue ! mux. &
         started=1
@@ -163,5 +164,35 @@ fn a_reader_of_a_stream_keeps_sound_and_pictures_when_the_owner_is_killed() {
     assert_eq!(b.share()["owner"], true);
     assert_eq!(opens(&root), 2);
     b.close();
+    loader::uninstall("sharechan").ok();
+}
+
+/// An encoder at 25, 23.976, 50 or 60 fps into a 30 fps canvas. The feed only
+/// drops frames, so a rate below the canvas once failed to negotiate and the
+/// channel had sound and no picture. Each reader now gets pictures, at the
+/// canvas rate, with the sound beside them.
+#[test]
+fn a_stream_at_any_frame_rate_reaches_the_reader_at_the_canvas_rate() {
+    let _lock = exclusive();
+    if skip() {
+        return;
+    }
+    let _ = gst::init();
+    let root = temp("chan-rates");
+    env_for(&root);
+    setup(&root, &CHANNEL);
+    for (i, fps) in ["25/1", "24000/1001", "50/1", "60/1"].into_iter().enumerate() {
+        std::env::set_var("SHARECHAN_FPS", fps);
+        let name = format!("rates/r{i}");
+        let r = open(TYPE, &format!("rate-{i}"), &[("stream", name.as_str()), ("relay", "127.0.0.1:1935")]);
+        assert!(until(Duration::from_secs(10), || in_step(&r)), "a {fps} stream gives the reader pictures and sound");
+        let before = r.video.frames();
+        std::thread::sleep(Duration::from_secs(2));
+        let got = r.video.frames() - before;
+        println!("{fps}: {got} pictures in two seconds");
+        assert!((50..=70).contains(&got), "a {fps} stream reaches a 30 fps canvas at 30 fps, got {got} in 2 s");
+        r.close();
+    }
+    std::env::remove_var("SHARECHAN_FPS");
     loader::uninstall("sharechan").ok();
 }
