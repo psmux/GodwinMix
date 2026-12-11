@@ -79,8 +79,8 @@ The mixer says where to get it when it starts, under the https line. From a
 run on port 18650:
 
 ```text
-HTTPS is on the same port: https://192.168.50.173:18650/ (certificate fingerprint 45:BC:C5:5D:18:0A:0F:59:40:89:1F:B0:A5:70:17:CE:5C:6E:22:0B:77:6F:21:85:82:F7:81:BE:08:32:FE:71).
-To trust it on a phone, install its authority from https://192.168.50.173:18650/ca.crt (fingerprint 2E:62:B7:DC:1D:A5:1C:D1:34:7F:7E:D2:6C:C0:D5:01:BF:15:C7:5F:F3:AE:6C:F0:F2:FB:94:5D:78:CF:6D:1D).
+HTTPS is on the same port: https://10.0.0.23:18650/ (certificate fingerprint 45:BC:C5:5D:18:0A:0F:59:40:89:1F:B0:A5:70:17:CE:5C:6E:22:0B:77:6F:21:85:82:F7:81:BE:08:32:FE:71).
+To trust it on a phone, install its authority from https://10.0.0.23:18650/ca.crt (fingerprint 2E:62:B7:DC:1D:A5:1C:D1:34:7F:7E:D2:6C:C0:D5:01:BF:15:C7:5F:F3:AE:6C:F0:F2:FB:94:5D:78:CF:6D:1D).
 ```
 
 The same addresses and the authority's fingerprint are in Help, Open on
@@ -89,7 +89,7 @@ certificate is public, so downloading it needs no token. Its private key
 stays sealed in the mixer's secret store and never leaves the machine.
 
 **iPhone or iPad.** In Safari, open the mixer's address followed by
-`ca.crt`, for example `https://192.168.50.173:18650/ca.crt`, and accept the
+`ca.crt`, for example `https://10.0.0.23:18650/ca.crt`, and accept the
 certificate warning for that one page (`http://` works for the download too).
 Safari asks whether to allow a configuration profile; allow it. Then:
 
@@ -98,7 +98,7 @@ Safari asks whether to allow a configuration profile; allow it. Then:
    GodwinMix local authority on the mixer's machine name.
 
 **Android.** In Chrome, open the mixer's address followed by `ca.pem`, for
-example `https://192.168.50.173:18650/ca.pem`. It downloads as
+example `https://10.0.0.23:18650/ca.pem`. It downloads as
 `godwinmix-authority.crt`. Android will not install an authority straight
 from a browser, which is why this one is a plain download. Then:
 

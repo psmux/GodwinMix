@@ -1,6 +1,6 @@
 # Core and protocol audit: what the mixer tells a person to do outside the GUI
 
-Agent: coreaudit. Worktree `/Users/godwin/workspace/GodwinMix/.claude/worktrees/agent-a292420f9e790a9fa`.
+Agent: coreaudit. Worktree `~/workspace/GodwinMix/.claude/worktrees/agent-a292420f9e790a9fa`.
 Layer: `crates/godwinmix-protocol`, `crates/godwinmix/src/control` and its `methods/`, and the refusal text in `crates/godwinmix-core/src`.
 
 Everything quoted below was either read out of the source at the line given or pulled out of a running core. I built `target/release/godwinmix`, ran it in tmux against a scratch copy of `godwinmix.example.toml.bak` on `127.0.0.1:18612`, and called it over the WebSocket `/rpc` channel. Answers marked "live" are verbatim from that core.

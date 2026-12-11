@@ -156,7 +156,7 @@ fn only_an_address_127_0_0_1_can_reach_is_checked_on_the_loopback() {
     for bind in ["0.0.0.0", "::", "127.0.0.1", "localhost"] {
         assert!(super::reaches_loopback(bind), "{bind}");
     }
-    for bind in ["192.227.116.253", "10.36.0.2", "::1"] {
+    for bind in ["203.0.113.7", "10.0.0.2", "::1"] {
         assert!(!super::reaches_loopback(bind), "{bind}");
     }
 }

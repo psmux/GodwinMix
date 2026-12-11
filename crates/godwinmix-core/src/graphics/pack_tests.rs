@@ -23,8 +23,8 @@ fn a_windows_path_with_its_backslashes_or_forward_slashes_is_read_from_disk() {
 #[test]
 fn a_path_the_shell_took_the_backslashes_out_of_says_so() {
     assert!(shell_hint("C:Usersgjdesk.svg").contains("single quotes"));
-    assert_eq!(shell_hint(r"C:\Users\gj\desk.svg"), "");
-    assert_eq!(shell_hint("C:/Users/gj/desk.svg"), "");
+    assert_eq!(shell_hint(r"C:\Users\you\desk.svg"), "");
+    assert_eq!(shell_hint("C:/Users/you/desk.svg"), "");
     assert_eq!(shell_hint("news-lower-third"), "");
     let e = load("C:Usersgjdesk.svg").unwrap_err().to_string();
     assert!(e.contains("forward slashes"), "{e}");

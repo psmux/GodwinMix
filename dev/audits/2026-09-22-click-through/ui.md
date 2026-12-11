@@ -3,7 +3,7 @@
 Scope: `ui/` (not `ui/legacy`, not `ui/test`), the desktop shell in `tauri-app/`,
 and the text those surfaces render that arrives from elsewhere (preset
 manifests, core error messages, core alerts). Written against the worktree at
-`/Users/godwin/workspace/GodwinMix/.claude/worktrees/agent-a17c8d7ab539f4523`,
+`~/workspace/GodwinMix/.claude/worktrees/agent-a17c8d7ab539f4523`,
 branch `work/composer-live`.
 
 The real UI was run for this. The release binary from the main checkout was

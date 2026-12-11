@@ -83,7 +83,7 @@ fn find(name: &str) -> Result<PathBuf> {
 /// backslashes before it got here: a drive letter and a colon with no
 /// separator anywhere, `C:Usersgjdesk.svg`. The mixer keeps a backslash as it
 /// is; Git Bash and other Unix shells drop one that is outside quotes, so
-/// `gmx ctl source add desk template:C:\Users\gj\desk.svg` arrives without them.
+/// `gmx ctl source add desk template:C:\Users\you\desk.svg` arrives without them.
 pub(crate) fn shell_hint(name: &str) -> &'static str {
     let b = name.trim().as_bytes();
     let drive = b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':';

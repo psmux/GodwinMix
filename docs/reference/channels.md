@@ -65,12 +65,12 @@ and `data.allowed`.
     { "id": "key-1", "label": "Key 1", "created": "2026-09-29T16:44:23.872Z", "hint": "jca7" }
   ],
   "publish": {
-    "server": "rtmp://192.168.50.106:19381/sunday-service",
-    "example": "rtmp://192.168.50.106:19381/sunday-service/main?psk=<key>",
+    "server": "rtmp://10.0.0.26:19381/sunday-service",
+    "example": "rtmp://10.0.0.26:19381/sunday-service/main?psk=<key>",
     "addresses": [
-      { "protocol": "rtmp", "server": "rtmp://192.168.50.106:19381/sunday-service", "example": "rtmp://192.168.50.106:19381/sunday-service/main?psk=<key>" },
-      { "protocol": "srt", "server": "srt://192.168.50.106:19382", "example": "srt://192.168.50.106:19382?streamid=sunday-service/main&passphrase=<key>" },
-      { "protocol": "whip", "server": "http://192.168.50.106:18681/whip/sunday-service", "example": "http://192.168.50.106:18681/whip/sunday-service/main" }
+      { "protocol": "rtmp", "server": "rtmp://10.0.0.26:19381/sunday-service", "example": "rtmp://10.0.0.26:19381/sunday-service/main?psk=<key>" },
+      { "protocol": "srt", "server": "srt://10.0.0.26:19382", "example": "srt://10.0.0.26:19382?streamid=sunday-service/main&passphrase=<key>" },
+      { "protocol": "whip", "server": "http://10.0.0.26:18681/whip/sunday-service", "example": "http://10.0.0.26:18681/whip/sunday-service/main" }
     ]
   },
   "streams": [
@@ -187,14 +187,14 @@ error moves.
 ```json
 {
   "channels": [ ... ],
-  "rtmp": { "port": 19381, "urls": ["rtmp://192.168.50.106:19381", "rtmp://127.0.0.1:19381"], "listening": true },
+  "rtmp": { "port": 19381, "urls": ["rtmp://10.0.0.26:19381", "rtmp://127.0.0.1:19381"], "listening": true },
   "listeners": [
     { "protocol": "rtmp", "transport": "tcp", "port": 19381, "open": true, "because": ["sunday-service"] },
     { "protocol": "srt", "transport": "udp", "port": 19382, "open": true, "because": ["sunday-service"] },
     { "protocol": "whip", "transport": "tcp", "port": 18681, "open": true, "because": ["sunday-service"] },
     { "protocol": "webrtc", "transport": "udp", "port": 19390, "last_port": 19405, "open": false, "because": [] }
   ],
-  "hosts": ["192.168.50.106", "127.0.0.1"]
+  "hosts": ["10.0.0.26", "127.0.0.1"]
 }
 ```
 
@@ -229,7 +229,7 @@ reason and what to do. The rows:
 answers with the channel and its first key:
 
 ```json
-{ "channel": { "id": "sunday-service", ... }, "key": { "id": "key-1", "label": "Key 1", "secret": "vjktb3s7s868eiquqfgcjca7" } }
+{ "channel": { "id": "sunday-service", ... }, "key": { "id": "key-1", "label": "Key 1", "secret": "ttkpn5h4y417jjiotpmizls1" } }
 ```
 
 The secret is 24 lower case letters and digits, with 0, o, 1 and l left out
@@ -241,7 +241,7 @@ again with `channel.key.reveal`.
 
 ```json
 { "jsonrpc": "2.0", "id": 1, "method": "channel.add",
-  "params": { "name": "Church", "app": "Church", "secret": "Sunday-2024" } }
+  "params": { "name": "Church", "app": "Church", "secret": "example-key" } }
 ```
 
 The channel's id is still a slug, `church`; its `app` is `Church`, and its
@@ -386,7 +386,7 @@ them sealed. `channel.certificate.generate {names?}` makes a self signed one
 for `names`, or for this machine's addresses and `localhost`. Both answer:
 
 ```json
-{ "source": "self_signed", "names": ["192.168.50.106", "127.0.0.1", "localhost"], "fingerprint": "3A:1F:...", "created": "2026-09-30T10:40:00Z" }
+{ "source": "self_signed", "names": ["10.0.0.26", "127.0.0.1", "localhost"], "fingerprint": "3A:1F:...", "created": "2026-09-30T10:40:00Z" }
 ```
 
 The same is in `channel.list` as `certificate`. The private key is never read
@@ -404,7 +404,7 @@ there is a certificate; until then its `listeners` row says it needs one.
 answers with the key and nothing else:
 
 ```json
-{ "secret": "vjktb3s7s868eiquqfgcjca7" }
+{ "secret": "ttkpn5h4y417jjiotpmizls1" }
 ```
 
 The keys are sealed in the mixer's secret store, not thrown away, because the

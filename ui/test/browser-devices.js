@@ -91,7 +91,7 @@ export async function browserDeviceTests(test, eq, ok) {
   });
 
   test("the invite and the guest page each say how to get past the certificate warning, in one line", () => {
-    ok(ownCertificate("https://192.168.50.173:18801/join/#guest=qa"), "an IP address");
+    ok(ownCertificate("https://10.0.0.23:18801/join/#guest=qa"), "an IP address");
     ok(ownCertificate("https://studio-pc.local:18801/join/"), "a .local name");
     ok(ownCertificate("https://[fe80::1]:18801/join/"), "an IPv6 address");
     ok(!ownCertificate("https://studio.example.com/join/"), "a real name has a real certificate");
@@ -100,7 +100,7 @@ export async function browserDeviceTests(test, eq, ok) {
     for (const line of [CERT_GUEST, CERT_INVITE]) {
       ok(!/\n/.test(line) && /not private/.test(line) && /Advanced, then continue/.test(line), line);
     }
-    const m = openLink({ link: "https://192.168.50.173:18801/join/#guest=qa&key=k", qr_svg: "" }, "QA Guest");
+    const m = openLink({ link: "https://10.0.0.23:18801/join/#guest=qa&key=k", qr_svg: "" }, "QA Guest");
     try {
       const shown = m.el.querySelector(".guests-cert");
       ok(shown && shown.textContent === CERT_INVITE, "the invite dialog has the line");

@@ -23,11 +23,11 @@ see [Run a show from phones](../how-to/run-a-show-from-phones.md).
 
 ```sh
 curl -sk -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
-  -d '{"label": "Test phone"}' https://192.168.50.173:18431/api/v1/token/create
+  -d '{"label": "Test phone"}' https://10.0.0.23:18431/api/v1/token/create
 ```
 
 ```json
-{"created":"2026-10-05T08:58:07.636Z","id":"test-phone","label":"Test phone","scope":"operate","token":"b94wbyphk5p2w79ydfu3tb56p6y59f3rytsd3kk8"}
+{"created":"2026-10-05T08:58:07.636Z","id":"test-phone","label":"Test phone","scope":"operate","token":"y26haduoy0l4v64ftfd1ej44a6c01m7sexey2fj0"}
 ```
 
 `token` is 40 characters from a 32 letter alphabet, about 200 bits. Present

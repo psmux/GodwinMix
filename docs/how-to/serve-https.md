@@ -17,8 +17,8 @@ needs to trust it:
 
 ```text
 GodwinMix is running. Open http://127.0.0.1:18650/ in a browser.
-HTTPS is on the same port: https://192.168.50.173:18650/ (certificate fingerprint 45:BC:C5:5D:18:0A:0F:59:40:89:1F:B0:A5:70:17:CE:5C:6E:22:0B:77:6F:21:85:82:F7:81:BE:08:32:FE:71).
-To trust it on a phone, install its authority from https://192.168.50.173:18650/ca.crt (fingerprint 2E:62:B7:DC:1D:A5:1C:D1:34:7F:7E:D2:6C:C0:D5:01:BF:15:C7:5F:F3:AE:6C:F0:F2:FB:94:5D:78:CF:6D:1D).
+HTTPS is on the same port: https://10.0.0.23:18650/ (certificate fingerprint 45:BC:C5:5D:18:0A:0F:59:40:89:1F:B0:A5:70:17:CE:5C:6E:22:0B:77:6F:21:85:82:F7:81:BE:08:32:FE:71).
+To trust it on a phone, install its authority from https://10.0.0.23:18650/ca.crt (fingerprint 2E:62:B7:DC:1D:A5:1C:D1:34:7F:7E:D2:6C:C0:D5:01:BF:15:C7:5F:F3:AE:6C:F0:F2:FB:94:5D:78:CF:6D:1D).
 ```
 
 That run was bound to port 18650; yours says 8080 unless you changed
@@ -79,15 +79,15 @@ curl -s --cacert godwinmix.control.crt https://localhost:18650/api/v1/core/info 
     "localhost",
     "127.0.0.1",
     "::1",
-    "uniqueduo.local",
-    "uniqueduo",
-    "192.168.50.173"
+    "studio-pc.local",
+    "studio-pc",
+    "10.0.0.23"
   ],
   "source": "self_signed",
   "urls": [
-    "https://192.168.50.173:18650/",
-    "https://uniqueduo.local:18650/",
-    "https://uniqueduo:18650/",
+    "https://10.0.0.23:18650/",
+    "https://studio-pc.local:18650/",
+    "https://studio-pc:18650/",
     "https://localhost:18650/"
   ]
 }
@@ -126,7 +126,7 @@ openssl x509 -in godwinmix.control.crt -noout -subject -dates -fingerprint -sha2
 ```
 
 ```text
-subject=CN=GodwinMix local authority on uniqueduo, O=GodwinMix
+subject=CN=GodwinMix local authority on studio-pc, O=GodwinMix
 notBefore=Oct  8 00:00:00 2026 GMT
 notAfter=Oct  6 00:00:00 2036 GMT
 sha256 Fingerprint=2E:62:B7:DC:1D:A5:1C:D1:34:7F:7E:D2:6C:C0:D5:01:BF:15:C7:5F:F3:AE:6C:F0:F2:FB:94:5D:78:CF:6D:1D
@@ -140,16 +140,16 @@ The certificate the port serves is the other half. Save it with
 `openssl s_client` and check it against the authority:
 
 ```sh
-echo | openssl s_client -connect 192.168.50.173:18650 -servername 192.168.50.173 2>/dev/null | openssl x509 > port.pem
+echo | openssl s_client -connect 10.0.0.23:18650 -servername 10.0.0.23 2>/dev/null | openssl x509 > port.pem
 openssl x509 -in port.pem -noout -subject -issuer -ext basicConstraints,subjectAltName
 openssl verify -CAfile godwinmix.control.crt port.pem
 ```
 
 ```text
-subject=CN=GodwinMix on uniqueduo
-issuer=CN=GodwinMix local authority on uniqueduo, O=GodwinMix
+subject=CN=GodwinMix on studio-pc
+issuer=CN=GodwinMix local authority on studio-pc, O=GodwinMix
 X509v3 Subject Alternative Name:
-    DNS:localhost, IP Address:127.0.0.1, IP Address:0:0:0:0:0:0:0:1, DNS:uniqueduo.local, DNS:uniqueduo, IP Address:192.168.50.173
+    DNS:localhost, IP Address:127.0.0.1, IP Address:0:0:0:0:0:0:0:1, DNS:studio-pc.local, DNS:studio-pc, IP Address:10.0.0.23
 X509v3 Basic Constraints: critical
     CA:FALSE
 port.pem: OK

@@ -1,6 +1,6 @@
 # Setup audit: from "I downloaded it" to "I am streaming"
 
-Auditor: setupaudit. Worktree `/Users/godwin/workspace/GodwinMix/.claude/worktrees/agent-a46e40290aa93da40`.
+Auditor: setupaudit. Worktree `~/workspace/GodwinMix/.claude/worktrees/agent-a46e40290aa93da40`.
 Control port 18613, DevTools port 19613. Nothing in the worktree was edited except
 `tauri-app/binaries/` (build output, gitignored) to get the desktop shell to compile.
 
