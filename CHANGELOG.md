@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.37 (2026-12-15)
 
-* The preview, the programme monitor and the source thumbnails no longer go black or blink while other clients come and go. Every change in the mosaic size any client asked for (a still wider than its cell, a resized panel, a page hidden and shown) took the running mosaic down before building the new one, so every client saw black for the length of a build, and a build that came back after the next change was thrown away. On a busy laptop with a client asking for stills every few seconds the picture stayed black. A new width is now applied to the running mosaic in place, a finished build is kept when its rate is still wanted, and a faster rate is held for 30 seconds after the client that asked for it leaves, so a client coming back costs no rebuild.
+The Preview, the Programme monitor and the source thumbnails stay up while a video file plays. On a laptop with its display scaled to 125%, which is how most Windows laptops ship, they showed a couple of seconds of a newly added file, went black for several seconds, came back and went black again, while the programme itself, recordings and fullscreen played normally.
+
+* All three are cut from one mosaic picture. Each panel asked for the mosaic at a width worked out from the number of columns in the grid, and read a grid with no columns as one column. The mixer took the running mosaic down before building one at a new width and announced an empty grid while it built. At 125% scaling a file source joining the grid a moment after it was added started a loop: the empty grid made the panels ask for the one column width, the rebuilt grid had two columns so they asked for double, and that change took the mosaic down again. A browser check counted over 100 size changes in 15 seconds and the monitors black for 13 of them.
+* The panels now keep the width they asked for while the grid is empty, and a picture of the wrong size for the current grid is no longer drawn over the monitor.
+* A new width is applied to the running mosaic in place, so it no longer goes black when any client asks for another size (a second page, a resized or hidden panel, a still wider than its cell). A finished build is kept when its rate is still wanted, and a faster rate is held for 30 seconds after the client that asked for it leaves, so a client coming back costs no rebuild.
+* `dev/mosaic-settle.sh` runs the real UI in headless Chrome at 125% scaling against a core, adds a file source three times and fails if the mosaic does not settle or a monitor stays black for more than half a second. It failed every run before this release and passes after it.
 
 ## 0.3.36 (2026-12-08)
 
