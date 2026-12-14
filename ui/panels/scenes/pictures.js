@@ -12,7 +12,7 @@
 
 import { el } from "../../shell/dom.js";
 import { settings } from "../../shell/settings.js";
-import { sheetWidthFor } from "../../client/frames.js";
+import { mosaicWidthFor } from "../../client/frames.js";
 import { drawScene } from "./draw.js";
 
 /** Frames a second for scene pictures, whatever the tiles are asking for. */
@@ -49,7 +49,7 @@ export class ScenePictures {
       // Cells as wide as the pictures they fill: a tab's thumbnail, or a
       // tile's face, so tiles are not a blur and tabs cost what a tab needs.
       const face = this.panel.grid.hidden ? 0 : (this.panel.grid.querySelector(".tile .kindbox") || {}).clientWidth || 0;
-      const width = sheetWidthFor(Math.max(CELL, Math.min(face, 320)), this.client.state.multiview.cols || 1);
+      const width = mosaicWidthFor(Math.max(CELL, Math.min(face, 320)), this.client.state.multiview.cols, this.want && this.width);
       if (!this.want) {
         this.want = this.client.want("multiview", { fps: RATE, width });
         this.off = this.client.sheet.observe((bitmap, layout) => this.frame(bitmap, layout));

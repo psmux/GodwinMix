@@ -33,6 +33,12 @@ export class SheetPainter {
 
   /** The cell table from `event/multiview.layout` or from status.multiview. */
   setLayout(layout) {
+    // A resize can arrive between decode and paint. Leave canvases showing
+    // the last good picture until a sheet matches the new cell coordinates.
+    if (this.bitmap && !fitsSheet(this.bitmap, layout)) {
+      this.bitmap.close?.();
+      this.bitmap = null;
+    }
     this.layout = layout;
     this.layouts++;
   }
@@ -75,6 +81,10 @@ export class SheetPainter {
     try {
       const blob = new Blob([frame.jpeg], { type: "image/jpeg" });
       const decoded = await decode(blob);
+      if (!fitsSheet(decoded, this.layout)) {
+        decoded.close?.();
+        return;
+      }
       if (this.bitmap && this.bitmap.close) this.bitmap.close();
       this.bitmap = decoded;
       this.sheets++;
@@ -115,6 +125,11 @@ export class SheetPainter {
     this.targets.clear();
     this.watchers.clear();
   }
+}
+
+function fitsSheet(bitmap, layout) {
+  return (!layout?.width || bitmap.width === layout.width) &&
+    (!layout?.height || bitmap.height === layout.height);
 }
 
 /**

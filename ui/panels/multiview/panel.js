@@ -10,7 +10,7 @@
 // taken at the monitor's own pixel size, never upscaled.
 
 import { el, on } from "../../shell/dom.js";
-import { sheetWidthFor } from "../../client/frames.js";
+import { mosaicWidthFor } from "../../client/frames.js";
 import { programLabel } from "../../client/store.js";
 import { settings, setSetting, onSettingsChanged } from "../../shell/settings.js";
 import { errorToast } from "../../shell/toast.js";
@@ -188,9 +188,9 @@ class ProgramPanel extends HTMLElement {
     this.note.hidden = true;
 
     const box = this.canvas.getBoundingClientRect();
-    const cols = (s.multiview && s.multiview.cols) || 1;
     // State flushes during dragging must not renegotiate an intermediate size.
-    const width = this.resizeTimer && this.want ? this.lastWidth : sheetWidthFor(box.width || 640, cols);
+    const width = this.resizeTimer && this.want ? this.lastWidth
+      : mosaicWidthFor(box.width || 640, s.multiview.cols, this.want && this.lastWidth);
     const fps = mosaicRate(this);
     if (!this.want) this.want = this.client.want("multiview", { fps, width });
     else if (width !== this.lastWidth || fps !== this.lastFps) this.want.update({ fps, width });
