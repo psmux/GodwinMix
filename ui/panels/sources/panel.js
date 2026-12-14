@@ -20,7 +20,7 @@ import { settings, setSetting, onSettingsChanged, GALLERY_MODES } from "../../sh
 import { audioFor, ScrubGestures } from "../../shell/fader.js";
 import { dropViews, takeMeters } from "../../shell/meter.js";
 import { watchLevel } from "./tile-level.js";
-import { sheetWidthFor } from "../../client/frames.js";
+import { mosaicWidthFor } from "../../client/frames.js";
 import { buildTile, syncTile, setTileMode } from "./tile.js";
 import { repeatRequest } from "./clip-end.js";
 import { setLocal, nameOf } from "./local.js";
@@ -346,8 +346,8 @@ class SourcesPanel extends HTMLElement {
       return;
     }
     const box = live[0][1].pic.getBoundingClientRect();
-    const cols = (s.multiview && s.multiview.cols) || 1;
-    const width = this.resizeTimer && this.want ? this.lastWidth : sheetWidthFor(box.width || settings().tileWidth, cols);
+    const width = this.resizeTimer && this.want ? this.lastWidth
+      : mosaicWidthFor(box.width || settings().tileWidth, s.multiview.cols, this.want && this.lastWidth);
     const fps = settings().multiviewFps;
     if (!this.want) this.want = this.client.want("multiview", { fps, width });
     else if (width !== this.lastWidth || fps !== this.lastFps) this.want.update({ fps, width });

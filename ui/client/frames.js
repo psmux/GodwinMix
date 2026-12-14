@@ -69,3 +69,10 @@ export function sheetWidthFor(cssWidth, cols, dpr) {
   const rounded = Math.ceil(sheet / 16) * 16;
   return Math.max(320, Math.min(1920, rounded));
 }
+
+// During a rebuild the mixer reports zero columns. Treating that as a
+// one-column grid shrinks the request and can start another rebuild before
+// this one finishes. With no subscription yet we still need a first request.
+export function mosaicWidthFor(cssWidth, cols, previousWidth) {
+  return !cols && previousWidth ? previousWidth : sheetWidthFor(cssWidth, cols);
+}

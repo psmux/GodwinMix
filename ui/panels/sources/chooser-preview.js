@@ -1,5 +1,5 @@
 import { el, on } from '../../shell/dom.js';
-import { sheetWidthFor } from '../../client/frames.js';
+import { mosaicWidthFor } from '../../client/frames.js';
 import { nameOf } from './local.js';
 
 /** A single opt-in picture, with no request until Preview is pressed. */
@@ -26,7 +26,7 @@ export function sourcePreview(client) {
       if (selected) note.textContent = !source ? 'This source is no longer available.' : source.has_video === false ? 'This is an audio source.' : 'Live preview is paused.';
       return;
     }
-    const nextWidth = sheetWidthFor(320, state.multiview?.cols || 1);
+    const nextWidth = mosaicWidthFor(320, state.multiview?.cols, width);
     if (!want) want = client.want('multiview', { fps: 8, width: nextWidth });
     else if (nextWidth !== width) want.update({ fps: 8, width: nextWidth });
     width = nextWidth;
