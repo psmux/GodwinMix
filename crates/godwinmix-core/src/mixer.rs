@@ -5600,9 +5600,10 @@ impl Mixer {
                     // back.
                     return self.preview_settled();
                 }
-                // A rebuild at another size takes the old one down first, on
-                // the same worker, so there is never a moment with two mosaic
-                // encoders running.
+                // Another width at the same rate is changed on the running
+                // mosaic. A rebuild at another rate takes the old one down
+                // first, on the same worker, so there is never a moment with
+                // two mosaic encoders running.
                 self.send_mosaic_job(Some(shape))?;
             }
             Demand::Preview => {}
@@ -6143,6 +6144,7 @@ mod tests {
     mod rtsp_live;
     mod filter_waits;
     mod mosaic_off_loop;
+    mod mosaic_resize;
     mod preview_churn;
     mod preview_rate;
     mod slow_restart;

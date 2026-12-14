@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* The preview, the programme monitor and the source thumbnails no longer go black or blink while other clients come and go. Every change in the mosaic size any client asked for (a still wider than its cell, a resized panel, a page hidden and shown) took the running mosaic down before building the new one, so every client saw black for the length of a build, and a build that came back after the next change was thrown away. On a busy laptop with a client asking for stills every few seconds the picture stayed black. A new width is now applied to the running mosaic in place, a finished build is kept when its rate is still wanted, and a faster rate is held for 30 seconds after the client that asked for it leaves, so a client coming back costs no rebuild.
+
 ## 0.3.36 (2026-12-08)
 
 An operator can restyle the web UI from Settings without editing code, and a channel's viewers get a page with buttons the operator shows and hides during the stream.

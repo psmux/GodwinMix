@@ -21,7 +21,12 @@
 //! [`MultiviewHandle::subscribe`] takes a [`MultiviewRequest`] and hands back a
 //! [`MultiviewSubscription`]. While at least one subscription is alive the
 //! pipeline exists; the mosaic is built at the highest width and fps any
-//! subscriber asked for. When the last subscription drops, a short linger
+//! subscriber asked for. A new width at the same rate is applied to the
+//! running mosaic in place ([`Multiview::resize`]), so a client that comes
+//! and goes at another size never blanks the picture for the others. A new
+//! rate is still a rebuild, so a faster rate is held for [`RATE_HOLD`] after
+//! the client that asked for it has gone, and a client that comes back in
+//! that time costs nothing. When the last subscription drops, a short linger
 //! (`[multiview] linger_secs`, two seconds by default) runs before the
 //! teardown, so a browser that reloads or a client that reconnects does not
 //! pay for a rebuild. `subscribe` is the only way to get frames: the sender is
@@ -83,6 +88,18 @@ const FRAME_CHANNEL_DEPTH: usize = 2;
 /// and a client asking for `/mjpeg/preview` is not told to add a source called
 /// that. Reserved: a configured source may not use it.
 pub const PREVIEW_CELL: &str = "__preview__";
+
+/// How long the mosaic keeps a faster rate after the last client that asked
+/// for it has gone.
+///
+/// A width can change on the running mosaic, a rate cannot: every source's
+/// thumbnail end and the programme return are made at the mosaic's rate, so
+/// a new rate tears the mosaic down and builds it again, and the picture is
+/// black for every client while that happens. A page asking 25 frames a
+/// second that is hidden and shown, or a client that polls, would otherwise
+/// cost two rebuilds a visit. Holding the faster rate costs some encoding
+/// for a while; a slower client is still served, at the faster rate.
+pub const RATE_HOLD: Duration = Duration::from_secs(30);
 
 const MIN_MOSAIC_WIDTH: i32 = 160;
 const MAX_MOSAIC_WIDTH: i32 = 1920;
@@ -190,6 +207,10 @@ struct Shared {
     /// Bumped by every subscribe and every drop, so a linger that was armed
     /// before a reconnection knows it has been overtaken.
     generation: AtomicU64,
+    /// Since when the subscriptions have asked for a slower rate than the
+    /// mosaic runs at, and whether a wake up is armed for the end of the
+    /// hold. `None` while nobody asks for less. See [`RATE_HOLD`].
+    slower_since: Mutex<Option<(tokio::time::Instant, bool)>>,
     /// Mosaic pipelines alive for this mixer: one while there is a mosaic,
     /// zero otherwise. Counted on the `Multiview` object rather than taken
     /// from `built`, so a test can prove that the GStreamer elements really
@@ -236,7 +257,7 @@ impl Shared {
 
     /// The shape the live subscriptions add up to, or `None` when there are
     /// none.
-    fn wanted(&self) -> Option<MultiviewShape> {
+    fn asked(&self) -> Option<MultiviewShape> {
         let subs = self.subs.lock();
         if subs.is_empty() {
             return None;
@@ -244,6 +265,29 @@ impl Shared {
         let fps = subs.iter().map(|(_, r)| r.fps).max().unwrap_or(0);
         let width = subs.iter().map(|(_, r)| r.width).max().unwrap_or(0);
         Some(self.shape_of(MultiviewRequest { fps, width }))
+    }
+
+    /// The shape to build or keep: what is asked, except that a running
+    /// mosaic keeps a faster rate than is asked for until [`RATE_HOLD`] has
+    /// passed since the asking slowed down. The width always follows what is
+    /// asked, because a width changes in place.
+    fn wanted(&self) -> Option<MultiviewShape> {
+        let asked = self.asked()?;
+        let running = if self.built.load(Ordering::Acquire) { *self.shape.lock() } else { None };
+        let mut slower = self.slower_since.lock();
+        match running {
+            Some(running) if asked.fps < running.fps => {
+                let (since, _) = *slower.get_or_insert((tokio::time::Instant::now(), false));
+                if since.elapsed() < RATE_HOLD {
+                    return Some(MultiviewShape { fps: running.fps, ..asked });
+                }
+                Some(asked)
+            }
+            _ => {
+                *slower = None;
+                Some(asked)
+            }
+        }
     }
 
     fn shape_of(&self, req: MultiviewRequest) -> MultiviewShape {
@@ -265,11 +309,36 @@ impl Shared {
     /// that leaves at least one subscriber on it; an empty list is the
     /// business of the linger in `MultiviewSubscription::drop`, which needs an
     /// owned `Arc` that this cannot make from `&self`.
-    fn settle(&self) {
+    fn settle(self: &Arc<Self>) {
         let Some(shape) = self.wanted() else { return };
         if *self.shape.lock() != Some(shape) || !self.built.load(Ordering::Acquire) {
             self.ask(Demand::Build(shape));
         }
+        self.wake_when_the_hold_ends();
+    }
+
+    /// Settle again when a held rate runs out, so the mosaic slows down even
+    /// if nobody comes or goes after that. One wake up per hold: a hold that
+    /// is cleared and starts again arms its own.
+    fn wake_when_the_hold_ends(self: &Arc<Self>) {
+        let ends = {
+            let mut slower = self.slower_since.lock();
+            match slower.as_mut() {
+                Some((since, armed)) if !*armed && since.elapsed() < RATE_HOLD => {
+                    *armed = true;
+                    *since + RATE_HOLD
+                }
+                _ => return,
+            }
+        };
+        // Weak, so a mixer that has gone is not kept for the length of a hold.
+        let shared = Arc::downgrade(self);
+        self.rt.spawn(async move {
+            tokio::time::sleep_until(ends).await;
+            if let Some(shared) = shared.upgrade() {
+                shared.settle();
+            }
+        });
     }
 
     /// Whether a command that has reached the mixer thread is still the truth.
@@ -381,6 +450,7 @@ impl MultiviewHandle {
                 built: AtomicBool::new(false),
                 shape: Mutex::new(None),
                 generation: AtomicU64::new(0),
+                slower_since: Mutex::new(None),
                 live: AtomicUsize::new(0),
                 fed: Mutex::new(Vec::new()),
                 drawn: drawn::Drawn::default(),
@@ -726,6 +796,9 @@ pub struct Multiview {
     shared: Arc<Shared>,
     pipeline: gst::Pipeline,
     compositor: gst::Element,
+    /// The caps after the compositor, which set the mosaic's size and rate.
+    /// A new size is new caps here; see `resize`.
+    out_caps: gst::Element,
     tiles: Vec<Tile>,
     grid: Grid,
     /// Held so the bus watch for this pipeline dies with it.
@@ -832,6 +905,7 @@ impl Multiview {
             shared: handle.shared.clone(),
             pipeline,
             compositor,
+            out_caps: vcaps,
             tiles: Vec::new(),
             grid: Grid::for_tiles(1, shape.width, shape.height),
             watch: None,
@@ -1015,6 +1089,34 @@ impl Multiview {
             el.set_locked_state(true);
             let _ = el.set_state(gst::State::Null);
             let _ = self.pipeline.remove(el);
+        }
+        self.relayout();
+        Ok(())
+    }
+
+    /// Give the running mosaic another size at the same rate.
+    ///
+    /// The tiles are scaled on the compositor's pads, so a new size is new
+    /// caps after the compositor and new pad positions, and nothing upstream
+    /// of the compositor changes: the tiles, the thumbnail ends feeding them
+    /// and the preview go on as they were. A client asking for a still at
+    /// another width, or a page resizing its panel, used to tear the mosaic
+    /// down and build it again, and every client saw black for as long as
+    /// the build took. A new rate is still a rebuild: the thumbnail ends and
+    /// the programme return are made at the mosaic's rate.
+    pub fn resize(&mut self, shape: MultiviewShape) -> Result<()> {
+        anyhow::ensure!(shape.fps == self.cfg.fps, "a new rate needs a new mosaic, not a resize");
+        if shape == self.shape() {
+            return Ok(());
+        }
+        self.cfg.width = shape.width;
+        self.cfg.height = shape.height;
+        let fps = gst::Fraction::new(shape.fps.max(1), 1);
+        self.out_caps.set_property("caps", CanvasCaps::video_at(shape.width, shape.height, fps));
+        // The compositor picks its output size when it negotiates, and it
+        // negotiates again when its source pad is marked for it.
+        if let Some(src) = self.compositor.static_pad("src") {
+            src.mark_reconfigure();
         }
         self.relayout();
         Ok(())
@@ -1617,6 +1719,57 @@ mod tests {
         );
         assert_eq!(seen.lock().len(), 1, "and it was never rebuilt either");
         drop(b);
+    }
+
+    /// A faster client that leaves does not slow the mosaic down at once: a
+    /// new rate is a rebuild, and a client that comes back would pay for a
+    /// second one. The rate is held for `RATE_HOLD` and then let go, with
+    /// nobody coming or going to prompt it.
+    #[tokio::test(start_paused = true)]
+    async fn a_faster_rate_is_held_a_while_after_its_client_goes() {
+        let seen: Arc<Mutex<Vec<Demand>>> = Arc::new(Mutex::new(Vec::new()));
+        let sink = {
+            let seen = seen.clone();
+            Arc::new(move |d: DemandAt| seen.lock().push(d.demand)) as DemandSink
+        };
+        let h = MultiviewHandle::new(
+            MultiviewConfig { linger_secs: 2, ..Default::default() },
+            tokio::runtime::Handle::current(),
+            sink,
+        );
+        let steady = h.subscribe(MultiviewRequest::configured());
+        h.mark_built(h.wanted());
+        let configured = h.wanted().unwrap().fps;
+
+        let fast = h.subscribe(MultiviewRequest { fps: 25, width: 0 });
+        assert_eq!(h.wanted().unwrap().fps, 25, "a faster client raises the rate");
+        h.mark_built(h.wanted());
+        let asked = seen.lock().len();
+
+        drop(fast);
+        assert_eq!(h.wanted().unwrap().fps, 25, "the rate fell the moment the faster client left");
+        assert_eq!(seen.lock().len(), asked, "a rebuild was asked for when the faster client left");
+
+        // Back and gone again inside the hold: nothing to build.
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        drop(h.subscribe(MultiviewRequest { fps: 25, width: 0 }));
+        assert_eq!(seen.lock().len(), asked, "a faster client coming back inside the hold rebuilt");
+
+        // A narrower or wider ask still changes the width at once, at the held rate.
+        let wide = h.subscribe(MultiviewRequest { fps: 0, width: 1280 });
+        assert_eq!(h.wanted().unwrap(), MultiviewShape { fps: 25, width: 1280, height: 720 });
+        drop(wide);
+        h.mark_built(h.wanted());
+        let asked = seen.lock().len();
+
+        // Past the hold, the slower rate is asked for by itself.
+        tokio::time::sleep(RATE_HOLD + Duration::from_secs(1)).await;
+        let after: Vec<Demand> = seen.lock()[asked..].to_vec();
+        assert!(
+            matches!(after.as_slice(), [Demand::Build(s)] if s.fps == configured),
+            "the held rate was never let go, or let go more than once: {after:?}"
+        );
+        drop(steady);
     }
 
     /// With the switch off nothing is ever asked for, whoever subscribes.

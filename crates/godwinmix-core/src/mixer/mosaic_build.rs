@@ -12,14 +12,29 @@
 //! preview's filters are built (`preview_draw`):
 //!
 //! ```text
-//!   loop:   wanted shape, no mosaic -> plan (sources, preview) -> worker
+//!   loop:   wanted shape, same rate as the running mosaic -> resize it in
+//!           place, nothing goes to a worker
+//!   loop:   wanted shape, no mosaic or another rate -> plan (sources,
+//!           preview) -> worker
 //!   worker: tear down the old mosaic, if any -> build, tiles, preview, start
 //!           -> Command::MosaicBuilt -> loop
-//!   loop:   still wanted at this shape? no  -> worker tears it down
-//!                                       yes -> tiles for sources added or
-//!                                              removed meanwhile, the
-//!                                              programme return, the preview
+//!   loop:   still wanted at this rate? no  -> worker tears it down
+//!                                      yes -> tiles for sources added or
+//!                                             removed meanwhile, the
+//!                                             programme return, the preview,
+//!                                             and the width wanted now
 //! ```
+//!
+//! Only a new rate goes to a worker. Each source has one thumbnail end, made
+//! at the mosaic's rate, so a new rate means the old mosaic has to give its
+//! thumbnail ends back before the new one can take them, and every client
+//! sees black for the length of the build. A new width is new caps after the
+//! compositor (`Multiview::resize`) and costs no picture. It used to be a
+//! rebuild too, and a build that came back after the wanted shape had moved
+//! again was thrown away and started over, so a client asking for stills at
+//! another size every few seconds kept a loaded machine's mosaic black. The
+//! rate is held a while after a faster client goes (`multiview::RATE_HOLD`)
+//! for the same reason.
 //!
 //! One job is out at a time, so a teardown and a build never touch the same
 //! source's thumbnail end at once. Demands that land while one is out change
@@ -115,15 +130,36 @@ impl Mixer {
         self.mosaic.out.flatten()
     }
 
-    /// Take the mosaic down off the loop, and build `shape` after it when
-    /// asked. Does nothing while another job is out: its return looks again.
+    /// Make the mosaic `shape`, or take it away for `None`. Another width at
+    /// the same rate is done here, in place; anything else takes the mosaic
+    /// down off the loop and builds `shape` after it. Does nothing while
+    /// another job is out: its return looks again.
     pub(super) fn send_mosaic_job(&mut self, shape: Option<MultiviewShape>) -> Result<()> {
         let here = self.multiview.as_ref().map(|mv| mv.shape());
         if self.mosaic_out() || (here == shape && shape.is_some()) {
             return Ok(());
         }
+        if let (Some(here), Some(shape)) = (here, shape) {
+            if here.fps == shape.fps {
+                match self.resize_mosaic(shape) {
+                    Ok(()) => return Ok(()),
+                    Err(e) => warn!(error = %format!("{e:#}"), "the mosaic could not be resized, building it again"),
+                }
+            }
+        }
         let old = self.retire_mosaic();
         self.mosaic_job(old, shape)
+    }
+
+    /// A new width on the running mosaic, which goes on drawing throughout.
+    /// See `Multiview::resize`.
+    fn resize_mosaic(&mut self, shape: MultiviewShape) -> Result<()> {
+        let Some(mv) = self.multiview.as_mut() else { return Ok(()) };
+        let from = mv.shape();
+        mv.resize(shape)?;
+        self.mv.mark_built(Some(shape));
+        info!(?from, to = ?shape, "multiview resized in place");
+        Ok(())
     }
 
     /// One job: `old` down, then `shape` up, in that order on one worker.
@@ -218,9 +254,19 @@ impl Mixer {
                 self.mv.mark_built(None);
                 warn!(error = %e, "the multiview could not be built");
             }
-            Some(Ok(built)) if self.still_asked(&built) => return self.keep_mosaic(built),
+            Some(Ok(built)) if self.still_asked(&built) => {
+                self.keep_mosaic(built)?;
+                // A width that moved while it was built is put right in
+                // place. A rate differs only when a held rate ran out
+                // meanwhile, and that is a rebuild as always.
+                let now = self.mv.wanted();
+                if now.is_none() || self.multiview.as_ref().map(|mv| mv.shape()) == now {
+                    return Ok(());
+                }
+                self.send_mosaic_job(now)?;
+            }
             Some(Ok(built)) => {
-                // Built for nobody, or at a shape nobody wants now: down off
+                // Built for nobody, or at a rate nobody wants now: down off
                 // the loop, ahead of the build that is wanted, if any.
                 debug!(?wanted, "a mosaic built for a demand that has moved on goes down off the loop");
                 self.mv.mark_built(None);
@@ -234,10 +280,15 @@ impl Mixer {
     }
 
     /// True when the mosaic back from the worker is still the one to have:
-    /// nobody has come or gone since it was asked for, or what is wanted now
-    /// is this shape anyway.
+    /// nobody has come or gone since it was asked for, or somebody still
+    /// wants a mosaic at this rate. A width that moved meanwhile is changed
+    /// in place once it is kept. This used to ask for the very shape, and a
+    /// build that came back after any client had come or gone at another
+    /// size was thrown away; with clients that kept doing that, no build
+    /// was ever kept.
     fn still_asked(&self, built: &Built) -> bool {
-        self.mv.generation() == self.mosaic.asked_at || self.mv.wanted() == Some(built.mv.shape())
+        self.mv.generation() == self.mosaic.asked_at
+            || self.mv.wanted().is_some_and(|w| w.fps == built.mv.shape().fps)
     }
 
     /// Put a built mosaic in place: tiles for what changed while it was
