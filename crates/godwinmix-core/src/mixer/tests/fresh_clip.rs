@@ -60,7 +60,9 @@ fn watch_lateness(program: &gst::Pipeline, queue: &gst::Element, pads: Arc<crate
         let due = pad
             .sticky_event::<gst::event::Segment>(0)
             .and_then(|e| e.segment().downcast_ref::<gst::ClockTime>().and_then(|seg| seg.to_running_time(buffer.pts()?)))
-            .map(|t| t.nseconds() as i64 + pads.offset());
+            // The queue's own pad offset as well: a source moved on the
+            // timeline is moved there (`mixer::catch_up`).
+            .map(|t| t.nseconds() as i64 + pad.offset() + pads.offset());
         if let (Some(now), Some(due)) = (now, due) {
             if late.is_empty() {
                 s.first_pts_ms.store(buffer.pts().map_or(u64::MAX, |p| p.mseconds()), Ordering::Relaxed);

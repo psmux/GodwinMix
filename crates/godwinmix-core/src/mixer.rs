@@ -1058,8 +1058,26 @@ impl SourceSlot {
 /// The offset is computed from the first buffer to arrive on either branch and
 /// applied to both mixer pads, so video and audio keep their relative timing
 /// and the source stays in lip sync.
+///
+/// A clip is placed once more, on its first frame. Its segment comes through
+/// as soon as its decoder links, and its first picture comes a decode later:
+/// for a 1080p H.264 file on a Windows laptop, most of a second. Placed on the
+/// segment alone, every frame of that first second was due before it arrived.
+/// The compositors drew none of them, so Programme stayed dark, stood on the
+/// one frame that got through, then jumped to the clip's second second. A
+/// branch whose first buffer arrives late moves the source later by that much
+/// (`TimelineAligner::on_arrival`), the way `mixer::catch_up` moves a live
+/// source earlier, so the clip starts from its first frame. A live source is
+/// left as it is: its frames come in real time, and moving it later would be
+/// latency it keeps.
 pub struct TimelineAligner {
     id: String,
+    /// Whether this source is a clip, which is placed again on its first
+    /// frame. See above.
+    clip: bool,
+    /// For each branch, video then audio, whether its first buffer since the
+    /// offset was last decided is still to come.
+    first: [AtomicBool; 2],
     /// Shared by both branches so they get an identical shift.
     offset: Mutex<Option<i64>>,
     applied: AtomicBool,
@@ -1091,9 +1109,12 @@ impl TimelineAligner {
         vpads: Arc<VideoPads>,
         apad: &gst::Pad,
         id: &str,
+        clip: bool,
     ) -> Result<Arc<Self>> {
         let this = Arc::new(Self {
             id: id.to_string(),
+            clip,
+            first: [AtomicBool::new(true), AtomicBool::new(true)],
             offset: Mutex::new(None),
             applied: AtomicBool::new(false),
             vpads,
@@ -1108,8 +1129,8 @@ impl TimelineAligner {
         for queue in [video_queue, audio_queue] {
             this.catch.carry(&queue.static_pad("src").context("queue has no src pad")?);
         }
-        this.watch_lead(video_queue, |a| &a.catch.video);
-        this.watch_lead(audio_queue, |a| &a.catch.audio);
+        this.watch_lead(video_queue, |a| &a.catch.video, 0);
+        this.watch_lead(audio_queue, |a| &a.catch.audio, 1);
 
         for (tag, queue) in [("video", video_queue), ("audio", audio_queue)] {
             let pad = queue.static_pad("src").context("queue has no src pad")?;
@@ -1211,6 +1232,9 @@ impl TimelineAligner {
         *self.offset.lock() = None;
         self.applied.store(false, Ordering::Relaxed);
         self.catch.reset();
+        for first in &self.first {
+            first.store(true, Ordering::Relaxed);
+        }
     }
 }
 
@@ -2406,6 +2430,7 @@ impl Mixer {
                 branch.pads.clone(),
                 &branch.apad,
                 &cfg.id,
+                input.declares_seek(),
             )?)
         };
 
@@ -6262,6 +6287,8 @@ mod tests {
         let base = clock.time().checked_sub(three_hours).expect("the clock is past three hours");
         let aligner = Arc::new(TimelineAligner {
             id: "yt".into(),
+            clip: false,
+            first: [AtomicBool::new(true), AtomicBool::new(true)],
             offset: Mutex::new(None),
             applied: AtomicBool::new(false),
             vpads: VideoPads::new(),
@@ -6317,6 +6344,8 @@ mod tests {
         vpads.attach(&vpad);
         let aligner = TimelineAligner {
             id: "clip1".into(),
+            clip: false,
+            first: [AtomicBool::new(true), AtomicBool::new(true)],
             offset: Mutex::new(None),
             applied: AtomicBool::new(false),
             vpads: vpads.clone(),
