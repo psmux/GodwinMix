@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.38 (2026-12-16)
+
+A round of fixes found by load testing 0.3.37 on slow and busy machines, and by running the tests on Windows, macOS and Linux side by side.
+
+* A clip set to repeat no longer freezes on every other pass. On Windows the openh264 decoder kept its end of stream state after a seek back to the start, so the second pass showed one frame and stopped. A decoder left drained is now restarted before the clip seeks.
+* A file source taken to programme starts on its first frame and in step with the clock, instead of jumping ahead by the time it spent opening.
+* A held clip keeps its last frame on screen without the preview going black, and a virtual set keyed over a clip no longer opens a gap when the clip changes size.
+* A clip that stalls no longer makes the Preview rebuild over and over: a picture more than a quarter second ahead of the programme waits instead of being dropped.
+* A seek no longer shows stale frames from before it. Queued pictures older than the seek point are discarded.
+* The mosaic behind the Preview, Programme monitor and thumbnails reads a zero size or rate from a client as the configured one, and a mosaic that fails to build is tried again with a back off instead of left dark.
+* An encoder that fails while the show runs is taken out and the next one in the catalogue is used. `gmx_encoder_failures_total` counts it.
+* On Windows machines with an AMD graphics card the mixer no longer panics building its programme: the AMF encoders now get their bitrate in kbit/s, as GStreamer 1.28 takes it.
+* `gmx_multiview_fps` no longer reports a rate after the mosaic has been taken down.
+* A direct TS input whose sender restarts no longer loses up to a third of a second of sound when the restarted stream's first packet happens to repeat the old continuity counter; only a packet whose bytes truly repeat is now dropped as a duplicate.
+* Source labels in events and the UI show a local file path whole and cut a network address before its path and query, so passwords in a URL are not shown.
+* The UI pages load less script: unused exports removed and panels loaded when first opened. The UI server answers without the 40 ms delayed acknowledgement.
+* Known issue: on macOS the test that checks the AAC priming delay of FFmpeg's encoder through FFmpeg's decoder fails on the Homebrew build used by CI. It does not affect Windows or Linux.
+
 ## 0.3.37 (2026-12-15)
 
 The Preview, the Programme monitor and the source thumbnails stay up while a video file plays. On a laptop with its display scaled to 125%, which is how most Windows laptops ship, they showed a couple of seconds of a newly added file, went black for several seconds, came back and went black again, while the programme itself, recordings and fullscreen played normally.
