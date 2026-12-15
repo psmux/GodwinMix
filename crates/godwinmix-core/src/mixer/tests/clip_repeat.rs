@@ -86,7 +86,7 @@ impl Arrivals {
     fn watch(self: &Arc<Self>, pad: &gst::Pad) {
         let me = self.clone();
         pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
-            let Some(print) = info.buffer().and_then(fingerprint) else { return gst::PadProbeReturn::Ok };
+            let Some(print) = info.buffer().and_then(|b| fingerprint(b)) else { return gst::PadProbeReturn::Ok };
             let now = Instant::now();
             let mut last = me.last.lock();
             match *last {
