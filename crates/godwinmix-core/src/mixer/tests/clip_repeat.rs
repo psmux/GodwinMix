@@ -62,36 +62,61 @@ fn write_mp4(name: &str, secs: u32) -> Option<std::path::PathBuf> {
     done.filter(|m| m.type_() == gst::MessageType::Eos).map(|_| path)
 }
 
-/// Frames reaching a pad, and the longest wall clock stretch with none.
+/// Pictures reaching a pad, and the longest wall clock stretch on one.
+///
+/// A frame is counted when its picture differs from the one before. Counting
+/// buffers is not enough: the source's `videorate` keeps a pad fed with
+/// copies of its last frame when the decoder gives no more, so a pass that
+/// stood on one picture still sent a full pass of buffers. The ball in the
+/// test pattern moves every frame, so every real frame is a new picture.
 #[derive(Default)]
 struct Arrivals {
     frames: AtomicU64,
     longest_ms: AtomicU64,
-    last: parking_lot::Mutex<Option<Instant>>,
+    last: parking_lot::Mutex<Option<(Instant, u64)>>,
+}
+
+/// A cheap fingerprint of a picture: every 1009th byte of it.
+fn fingerprint(buffer: &gst::BufferRef) -> Option<u64> {
+    let map = buffer.map_readable().ok()?;
+    Some(map.iter().step_by(1009).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)))
 }
 
 impl Arrivals {
     fn watch(self: &Arc<Self>, pad: &gst::Pad) {
         let me = self.clone();
-        pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
-            me.frames.fetch_add(1, Ordering::Relaxed);
+        pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+            let Some(print) = info.buffer().and_then(fingerprint) else { return gst::PadProbeReturn::Ok };
             let now = Instant::now();
-            if let Some(before) = me.last.lock().replace(now) {
-                me.longest_ms.fetch_max((now - before).as_millis() as u64, Ordering::Relaxed);
+            let mut last = me.last.lock();
+            match *last {
+                Some((_, before)) if before == print => {}
+                Some((at, _)) => {
+                    me.frames.fetch_add(1, Ordering::Relaxed);
+                    me.longest_ms.fetch_max((now - at).as_millis() as u64, Ordering::Relaxed);
+                    *last = Some((now, print));
+                }
+                None => {
+                    me.frames.fetch_add(1, Ordering::Relaxed);
+                    *last = Some((now, print));
+                }
             }
             gst::PadProbeReturn::Ok
         });
     }
-    /// Counted from now on: the gap since the last frame and the longest.
+    /// Counted from now on: the longest stretch on one picture.
     fn reset(&self) {
-        *self.last.lock() = None;
+        if let Some((at, _)) = self.last.lock().as_mut() {
+            *at = Instant::now();
+        }
         self.longest_ms.store(0, Ordering::Relaxed);
     }
 }
 
 /// What a run of a repeating clip saw.
 struct Passes {
-    /// Frames into the programme's compositor between one end and the next.
+    /// New pictures into the programme's compositor between one end and the
+    /// next.
     per_pass: Vec<u64>,
     /// Wall clock milliseconds between one end and the next.
     lengths_ms: Vec<u64>,
@@ -255,10 +280,10 @@ fn check(secs: u32, fps: u64, passes: usize, mosaic: bool, run: &Passes, seen: &
             run.lengths_ms
         );
     }
-    assert!(longest < 1000, "the programme went {longest} ms with no frame of the clip while it repeated");
+    assert!(longest < 1000, "the programme stood {longest} ms on one picture of the clip while it repeated");
     if mosaic {
         assert!(tile_frames > secs as u64 * passes as u64 * 10, "the mosaic tile got {tile_frames} frames");
-        assert!(tile < 1000, "the mosaic tile went {tile} ms with no frame of the clip while it repeated");
+        assert!(tile < 1000, "the mosaic tile stood {tile} ms on one picture of the clip while it repeated");
     }
     assert!(run.left_live.is_empty(), "the clip left live while it repeated: {:?}", run.left_live);
     assert!(!run.restarted, "the clip was restarted rather than seeked");
