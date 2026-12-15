@@ -137,7 +137,12 @@ async function bigTests(test, eq, ok) {
   scroll.dispatchEvent(new Event("scroll"));
   await wait(60);
 
-  stub.event("show.health", { id: "arts-10", health: { state: "alarm", alarms: [{ kind: "black", since_ms: Date.now() - 4000 }] } });
+  // A core that sends show.health says the same in its next show.stats,
+  // which the wall also reads health from once a second. The stub has to as
+  // well, or a read landing after the event puts the show back to ok.
+  const black = { state: "alarm", alarms: [{ kind: "black", since_ms: Date.now() - 4000 }] };
+  stub.shows.find((s) => s.id === "arts-10").health = black;
+  stub.event("show.health", { id: "arts-10", health: black });
   await wait(80);
   test("a show.health event moves the show into alarm and the count with it", () => {
     ok(/7 in alarm/.test(view.root.querySelector(".wl-summary").textContent), `seven now, the summary says ${view.root.querySelector(".wl-summary").textContent}`);

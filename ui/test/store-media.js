@@ -29,14 +29,27 @@ export function shiny() {
   ];
 }
 
+/** The store's stylesheet, which the carousel needs to scroll one slide at a time. */
+async function styled() {
+  if (document.getElementById("gmx-store-css")) return;
+  const link = Object.assign(document.createElement("link"), { id: "gmx-store-css", rel: "stylesheet", href: new URL("../panels/plugins/store.css", import.meta.url).href });
+  const loaded = new Promise((r) => { link.onload = link.onerror = r; });
+  document.head.append(link);
+  await loaded;
+}
+
 export async function carouselTests(test, eq, ok) {
+  await styled();
   const undo = motion(false);
-  const box = document.body.appendChild(Object.assign(document.createElement("div"), { style: "width:480px" }));
+  // Pinned to the top of the window. The carousel stops everything while it
+  // is off screen, and the results above it push anything in the flow of the
+  // page below the fold, which failed these checks on a long run.
+  const box = document.body.appendChild(Object.assign(document.createElement("div"), { style: "position:fixed;left:0;top:0;width:480px;z-index:9999" }));
   const hero = carousel(shiny()[0]);
   box.append(hero);
-  await settle(150);
+  const gif = hero.querySelector(".pg-slide img");
+  await until(() => gif.getAttribute("src") === GIF);
   const slides = [...hero.querySelectorAll(".pg-slide")];
-  const gif = slides[0].querySelector("img");
   test("store: the carousel has a slide, a dot and arrows for each picture and clip", () => {
     eq(slides.map((s) => s.dataset.type), ["animation", "image", "video"]);
     eq(hero.querySelectorAll(".pg-dot").length, 3);
