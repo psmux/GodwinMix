@@ -177,3 +177,147 @@ async fn a_file_source_keeps_its_path_over_rest_and_mcp() {
     let shown = keyed["uri"].as_str().unwrap_or_default().to_string();
     assert!(!shown.contains("secretkey") && !shown.contains("pw"), "a key leaked: {keyed}");
 }
+
+/// One HTTP/1.1 exchange on `stream`, read by the answer's own
+/// Content-Length. Answers the status and the body, or the I/O error.
+async fn exchange(
+    stream: &mut tokio::net::TcpStream,
+    body: &[u8],
+    close: bool,
+) -> std::io::Result<(u16, Vec<u8>)> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let head = format!(
+        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n\
+         Accept: application/json, text/event-stream\r\nContent-Length: {}\r\n{}\r\n",
+        body.len(),
+        if close { "Connection: close\r\n" } else { "" }
+    );
+    let mut request = head.into_bytes();
+    request.extend_from_slice(body);
+    stream.write_all(&request).await?;
+    let mut got = Vec::new();
+    let mut chunk = [0u8; 16384];
+    loop {
+        if let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+            let head = String::from_utf8_lossy(&got[..end]).to_string();
+            let length: usize = head
+                .lines()
+                .find_map(|l| {
+                    let (k, v) = l.split_once(':')?;
+                    k.eq_ignore_ascii_case("content-length").then(|| v.trim().parse().ok())?
+                })
+                .expect("every answer carries a Content-Length");
+            if got.len() >= end + 4 + length {
+                assert_eq!(got.len(), end + 4 + length, "no bytes past the declared length");
+                let status = head[9..12].parse().unwrap();
+                return Ok((status, got[end + 4..].to_vec()));
+            }
+        }
+        let n = stream.read(&mut chunk).await?;
+        if n == 0 {
+            return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "closed mid answer"));
+        }
+        got.extend_from_slice(&chunk[..n]);
+    }
+}
+
+/// The calls a user's agent made when the bridge seemed to reset: the two
+/// named in the report, and the ones around them.
+fn round(i: usize) -> Vec<Value> {
+    vec![
+        tool(1, "core_info", json!({})),
+        tool(2, "create_scene_from", json!({ "sources": ["cam1"], "name": format!("Hammer {i}") })),
+        tool(3, "list_sources", json!({})),
+        tool(4, "list_scenes", json!({})),
+        json!({ "jsonrpc": "2.0", "id": 5, "method": "ping" }),
+    ]
+}
+
+/// What `godwinmix` and `gmx mcp --http` were suspected of: dropping the
+/// socket before reading the whole request, a wrong Content-Length, closing
+/// a keep-alive connection under a request, or a panicking task. Each would
+/// show up here as an error or a short answer on a connection the bridge
+/// had no reason to close.
+///
+/// A user on a Windows laptop saw WinError 10054 on 2 of about 10 calls.
+/// That machine runs a filter that resets loopback connections at random
+/// when one side closes, whatever program is at either end, so a
+/// `Connection: close` exchange there can fail without any fault here. The
+/// close half of this test therefore runs a plain server through the same
+/// client as a control and fails only when the bridge does worse than it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_bridge_answers_every_call_whole_on_one_connection_and_on_fresh_ones() {
+    let base = core().await;
+    let mcp = bridge(&base).await;
+    let addr = mcp.trim_start_matches("http://").trim_end_matches("/mcp").to_string();
+
+    // One connection, kept alive, for every call: it must never be closed
+    // under a request, and every answer must be whole.
+    let mut stream = tokio::net::TcpStream::connect(&addr).await.unwrap();
+    for i in 0..10 {
+        for call in round(i) {
+            let (status, body) = exchange(&mut stream, call.to_string().as_bytes(), false)
+                .await
+                .unwrap_or_else(|e| panic!("round {i}, {}: {e}", call["params"]["name"]));
+            assert_eq!(status, 200);
+            let reply: Value = serde_json::from_slice(&body).expect("a whole JSON answer");
+            assert!(reply.get("result").is_some(), "{reply}");
+            if call["method"] == "tools/call" {
+                answer_of(&reply);
+            }
+        }
+    }
+
+    // A fresh connection per call, closed by the server after its answer,
+    // which is how Python's urllib calls. Compared with a control server.
+    let control = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let control_addr = control.local_addr().unwrap().to_string();
+    tokio::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        while let Ok((mut s, _)) = control.accept().await {
+            tokio::spawn(async move {
+                let mut got = Vec::new();
+                let mut chunk = [0u8; 4096];
+                while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match s.read(&mut chunk).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => got.extend_from_slice(&chunk[..n]),
+                    }
+                }
+                let body = "x".repeat(1500);
+                let _ = s
+                    .write_all(
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        )
+                        .as_bytes(),
+                    )
+                    .await;
+            });
+        }
+    });
+    let (mut bridge_failed, mut control_failed, mut calls) = (0, 0, 0);
+    for i in 0..10 {
+        for call in round(100 + i) {
+            calls += 1;
+            let mut s = tokio::net::TcpStream::connect(&addr).await.unwrap();
+            match exchange(&mut s, call.to_string().as_bytes(), true).await {
+                Ok((status, body)) => {
+                    assert_eq!(status, 200);
+                    serde_json::from_slice::<Value>(&body).expect("a whole JSON answer");
+                }
+                Err(_) => bridge_failed += 1,
+            }
+            let mut c = tokio::net::TcpStream::connect(&control_addr).await.unwrap();
+            if exchange(&mut c, b"{}", true).await.is_err() {
+                control_failed += 1;
+            }
+        }
+    }
+    assert!(
+        bridge_failed <= control_failed + calls / 10,
+        "the bridge failed {bridge_failed} of {calls} fresh connections, a plain server \
+         {control_failed}: more than this machine's own resets explain"
+    );
+}
