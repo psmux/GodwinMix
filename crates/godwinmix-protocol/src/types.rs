@@ -814,7 +814,31 @@ mod tests {
             safe_uri_label("rtmp://user:password@ingest.example.com/app/key"),
             "rtmp://ingest.example.com/…"
         );
-        assert_eq!(safe_uri_label("garbage"), "…");
+        assert_eq!(
+            safe_uri_label("srt://host:9000?mode=caller&passphrase=hunter22"),
+            "srt://host:9000/…"
+        );
+        assert_eq!(safe_uri_label("exec:ffmpeg -i rtmp://u:pw@h/k"), "exec:…");
+    }
+
+    #[test]
+    fn a_local_file_keeps_its_path() {
+        // A user on a Windows laptop added a clip and every listing showed
+        // "…" where its path should be. A path on the mixer's own disk
+        // carries no credentials, and it is what tells two clips apart.
+        for local in [
+            r"C:\Users\me\Videos\my clip.mp4",
+            "C:/media/clip.mp4",
+            "/media/clip.mp4",
+            "clip.mp4",
+            "file:///C:/media/clip.mp4",
+            "file:///media/clip.mp4",
+            "template:news-lower-third",
+            "text:",
+            "camera/usb-0",
+        ] {
+            assert_eq!(safe_uri_label(local), local);
+        }
     }
 
     #[test]
