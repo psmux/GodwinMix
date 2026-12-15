@@ -279,6 +279,7 @@ pub fn set_int(el: &gst::Element, prop: &str, v: i64) {
         return;
     };
     let t = pspec.value_type();
+    let v = within_range(el, &pspec, v);
     if t == u32::static_type() {
         el.set_property(prop, v.max(0) as u32);
     } else if t == i32::static_type() {
@@ -297,6 +298,28 @@ pub fn set_int(el: &gst::Element, prop: &str, v: i64) {
     } else {
         warn!(element = %el.name(), prop, ?t, "unexpected property type, skipping");
     }
+}
+
+/// `v` held inside the range `pspec` declares. GObject refuses a value out
+/// of range with a panic in the bindings, and a catalogue figure in the wrong
+/// unit for one backend (AMF's bitrate, in kbit/s, was once given in bit/s)
+/// must cost a warning and the nearest setting rather than the mixer.
+fn within_range(el: &gst::Element, pspec: &glib::ParamSpec, v: i64) -> i64 {
+    let range = if let Some(p) = pspec.downcast_ref::<glib::ParamSpecUInt>() {
+        Some((i64::from(p.minimum()), i64::from(p.maximum())))
+    } else if let Some(p) = pspec.downcast_ref::<glib::ParamSpecInt>() {
+        Some((i64::from(p.minimum()), i64::from(p.maximum())))
+    } else if let Some(p) = pspec.downcast_ref::<glib::ParamSpecUInt64>() {
+        Some((i64::try_from(p.minimum()).unwrap_or(i64::MAX), i64::try_from(p.maximum()).unwrap_or(i64::MAX)))
+    } else {
+        pspec.downcast_ref::<glib::ParamSpecInt64>().map(|p| (p.minimum(), p.maximum()))
+    };
+    let Some((lo, hi)) = range else { return v };
+    let held = v.clamp(lo, hi);
+    if held != v {
+        warn!(element = %el.name(), prop = pspec.name(), wanted = v, set = held, lo, hi, "value out of the property's range; set to the nearest it takes");
+    }
+    held
 }
 
 pub fn set_float(el: &gst::Element, prop: &str, v: f64) {

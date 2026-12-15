@@ -206,8 +206,8 @@ license = "LGPL-2.1-or-later"
 container = ["flv", "mpegts", "mp4", "matroska"]
 keyframe = { property = "gop-size", unit = "frames" }
 verified = []
-comment = "AMD on Windows. AMF takes its bitrate in bits per second, unlike NVENC and VA."
-properties = { "usage" = "low-latency", "rate-control" = "cbr", bitrate = { unit = "bit", from = "video.bitrate_kbps" }, "max-bitrate" = { unit = "bit", from = "video.bitrate_kbps" } }
+comment = "AMD on Windows. AMF takes its bitrate in kbit/s, as NVENC and VA do."
+properties = { "usage" = "low-latency", "rate-control" = "cbr", bitrate = { unit = "kbit", from = "video.bitrate_kbps" }, "max-bitrate" = { unit = "kbit", from = "video.bitrate_kbps" } }
 
 [[video]]
 id = "av1-amf"
@@ -223,7 +223,7 @@ license = "LGPL-2.1-or-later"
 container = ["mpegts", "mp4", "matroska", "webm"]
 keyframe = { property = "gop-size", unit = "frames" }
 verified = []
-properties = { "usage" = "low-latency", "rate-control" = "cbr", bitrate = { unit = "bit", from = "video.bitrate_kbps" } }
+properties = { "usage" = "low-latency", "rate-control" = "cbr", bitrate = { unit = "kbit", from = "video.bitrate_kbps" } }
 
 [[video]]
 id = "h264-videotoolbox"
