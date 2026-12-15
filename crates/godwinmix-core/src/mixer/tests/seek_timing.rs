@@ -129,6 +129,7 @@ async fn a_seek_leaves_nothing_of_the_old_position_below_the_branch() {
     let first_new = drawn.first_new_ms.load(Ordering::SeqCst);
     mix.shutdown();
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    eprintln!("after the seek: {} backstop samples, {old} old frames drawn, new position first drawn at {first_new} ms", held.len());
     assert!(matches!(moved, SeekOutcome::Moved(_)), "the seek did not move the clip: {moved:?}");
     assert!(held.is_empty(), "a slot queue filled by its backstop after the seek: {:?}", &held[..held.len().min(3)]);
     // One frame may be on its way into the compositor when the seek lands.
