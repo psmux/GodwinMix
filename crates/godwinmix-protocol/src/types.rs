@@ -706,6 +706,9 @@ pub fn uri_has_key(uri: &str) -> bool {
 /// itself (`template:`, `text:`) and a plugin source's type. A command line
 /// (`exec:`) can carry a password, so it is hidden.
 pub fn safe_uri_label(uri: &str) -> String {
+    if uri.trim_start().to_ascii_lowercase().starts_with("exec:") {
+        return "exec:…".to_string();
+    }
     match uri.split_once("://") {
         Some((scheme, _)) if scheme.eq_ignore_ascii_case("file") => uri.to_string(),
         Some((scheme, rest)) => {
@@ -713,7 +716,6 @@ pub fn safe_uri_label(uri: &str) -> String {
             let host = hostport.rsplit('@').next().unwrap_or(hostport);
             format!("{scheme}://{host}/…")
         }
-        None if uri.trim_start().to_ascii_lowercase().starts_with("exec:") => "exec:…".to_string(),
         None => uri.to_string(),
     }
 }
