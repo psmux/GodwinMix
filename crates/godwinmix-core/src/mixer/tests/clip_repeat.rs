@@ -76,10 +76,11 @@ struct Arrivals {
     last: parking_lot::Mutex<Option<(Instant, u64)>>,
 }
 
-/// A cheap fingerprint of a picture: every 1009th byte of it.
+/// A cheap fingerprint of a picture: every 61st byte of it, close enough
+/// together that the ball moving by a frame always changes some.
 fn fingerprint(buffer: &gst::BufferRef) -> Option<u64> {
     let map = buffer.map_readable().ok()?;
-    Some(map.iter().step_by(1009).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)))
+    Some(map.iter().step_by(61).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)))
 }
 
 impl Arrivals {
