@@ -420,6 +420,7 @@ mod clip_end;
 mod clip_frame;
 mod backoff;
 mod cue;
+mod encode_fallback;
 mod exited;
 pub mod failover;
 mod fx_open;
@@ -1256,6 +1257,8 @@ pub struct Mixer {
     /// The encoder's demand counter, handed to anything that wants to keep it
     /// up. Alive whether or not the chain is.
     enc: crate::encoder::EncoderHandle,
+    /// What the video encode chain is rebuilt from after its encoder fails.
+    encode_ladder: encode_fallback::Ladder,
     /// One lease per attached output, so an encoder on demand runs for as long
     /// as there is somewhere for its bytes to go.
     output_leases: HashMap<OutputId, crate::encoder::Lease>,
@@ -1811,6 +1814,9 @@ impl Mixer {
             "video held back to match the audio encoder's delay"
         );
 
+        let encode_ladder =
+            encode_fallback::Ladder::new(gfx.clone(), vars, av_offset_ns, sel.video_encode.clone());
+
         // Raw program video for the multiview's return cell. It leaves the
         // same tee, so on a GPU entry it is the one branch that comes back to
         // system memory.
@@ -2075,6 +2081,7 @@ impl Mixer {
             replay,
             sfx: Default::default(),
             replay_lease: None,
+            encode_ladder,
             venc_tee,
             aenc_tee,
             vraw_tee: vraw_tee.clone(),
@@ -4469,7 +4476,7 @@ impl Mixer {
             }
             Command::Multiview(d) => self.multiview_demand(d)?,
             Command::MosaicBuilt(back) => self.mosaic_built(*back)?,
-            Command::Encoder(d) => self.encoder.demand(d)?,
+            Command::Encoder(d) => self.encoder_demand(d)?,
             Command::Preview(d) => self.preview_demand(d),
             Command::AddSource(cfg, ack) => {
                 self.begin_add_source(*cfg, ack)?;
@@ -4690,6 +4697,17 @@ impl Mixer {
                         // Fade it off program immediately if it was live.
                         self.apply_visibility(true);
                         self.arm_source_restart(id, "the pipeline posted an error");
+                    }
+                    return;
+                }
+
+                // The programme encoder's own error. Its guard has already cut
+                // it off from the raw programme (`encoder::guard`); this is the
+                // other way the mixer hears of it, and either brings it back.
+                if let Some(chain) = self.encoder.chain_owning(&src) {
+                    warn!(%src, %message, "the programme encoder posted an error; the programme carries on and the encoder is rebuilt");
+                    if let Err(e) = self.encoder_demand(crate::encoder::EncoderDemand::Failed { chain }) {
+                        warn!(?e, "the programme encoder did not come back");
                     }
                     return;
                 }
@@ -6133,6 +6151,7 @@ mod tests {
     mod cable;
     mod child_holds_clip;
     mod clip_end;
+    mod encoder_failure;
     mod endurance;
     mod flush_window;
     mod full_pool;
