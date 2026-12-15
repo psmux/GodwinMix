@@ -4,6 +4,8 @@ use super::*;
 use crate::multiview::{MultiviewRequest, PreviewRequest};
 use parking_lot::Mutex as PMutex;
 
+type Probe = Arc<PMutex<Option<i64>>>;
+
 pub(super) fn write_h264(name: &str, secs: u32) -> Option<std::path::PathBuf> {
     let dir = std::env::temp_dir().join(format!("gmx-seek-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -141,29 +143,28 @@ async fn a_seek_leaves_nothing_of_the_old_position_below_the_branch() {
 }
 
 
-/// The latest (running time less presentation time) of frames leaving `pad`,
-/// plus `extra`'s pad offset: where on the shared clock a clip frame is due.
-fn placement(pad: &gst::Pad, extra: gst::Pad) -> Arc<PMutex<Option<i64>>> {
-    let out = Arc::new(PMutex::new(None));
-    let o = out.clone();
+/// Write into `out` the latest (running time less presentation time) of the
+/// frames leaving `pad`, plus `extra`'s pad offset: where on the shared clock
+/// a frame of the clip is due.
+fn placement(pad: &gst::Pad, extra: gst::Pad, out: Probe) {
     pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
         let Some(gst::PadProbeData::Buffer(b)) = &info.data else { return gst::PadProbeReturn::Ok };
         let seg = pad.sticky_event::<gst::event::Segment>(0);
         if let (Some(seg), Some(pts)) = (seg, b.pts()) {
-            if let Some(seg) = seg.segment().downcast_ref::<gst::ClockTime>() {
-                if let Some(rt) = seg.to_running_time_full(pts) {
-                    let rt = match rt { gst::Signed::Positive(t) => t.nseconds() as i64, gst::Signed::Negative(t) => -(t.nseconds() as i64) };
-                    *o.lock() = Some(rt + pad.offset() + extra.offset() - pts.nseconds() as i64);
-                }
+            if let Some(rt) = seg.segment().downcast_ref::<gst::ClockTime>().and_then(|s| s.to_running_time_full(pts)) {
+                let rt = match rt {
+                    gst::Signed::Positive(t) => t.nseconds() as i64,
+                    gst::Signed::Negative(t) => -(t.nseconds() as i64),
+                };
+                *out.lock() = Some(rt + pad.offset() + extra.offset() - pts.nseconds() as i64);
             }
         }
         gst::PadProbeReturn::Ok
     });
-    out
 }
 
 /// How late on the clock `comp` pushes its frames, the latest one.
-fn lateness(comp: &gst::Element) -> Arc<PMutex<Option<i64>>> {
+fn lateness(comp: &gst::Element) -> Probe {
     let out = Arc::new(PMutex::new(None));
     let o = out.clone();
     let pad = comp.static_pad("src").unwrap();
@@ -187,12 +188,22 @@ fn by_name(pipeline: &gst::Pipeline, name: &str) -> Option<gst::Element> {
     pipeline.iterate_recurse().into_iter().filter_map(|e| e.ok()).find(|e| e.name() == name)
 }
 
-/// Probes on every sink pad of `comp` that is linked, keyed by pad name.
-fn placements(comp: &gst::Element) -> Vec<(String, Arc<PMutex<Option<i64>>>)> {
-    comp.sink_pads()
-        .into_iter()
-        .filter_map(|p| Some((p.name().to_string(), placement(&p.peer()?, p.clone()))))
-        .collect()
+/// Where on the clock `comp` draws the clip: the programme's slots, or the
+/// preview's slots, whichever of them carries it.
+fn clip_placement(comp: &gst::Element) -> Probe {
+    let out: Probe = Arc::new(PMutex::new(None));
+    for pad in comp.sink_pads() {
+        let Some(peer) = pad.peer() else { continue };
+        let name = peer.parent_element().map(|e| e.name().to_string()).unwrap_or_default();
+        if name.starts_with("slot-flip") || name.starts_with("pv-flip-clip") {
+            placement(&peer, pad.clone(), out.clone());
+        }
+    }
+    out
+}
+
+fn has_clip_pad(comp: &gst::Element) -> bool {
+    comp.sink_pads().iter().filter_map(|p| p.peer()?.parent_element()).any(|e| e.name().starts_with("pv-flip-clip"))
 }
 
 async fn pump(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mpsc::Receiver<BusEvent>, tick: &mut Instant) {
@@ -209,13 +220,18 @@ async fn pump(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mps
     tokio::time::sleep(Duration::from_millis(10)).await;
 }
 
-type Probe = Arc<PMutex<Option<i64>>>;
-
+/// The report: Preview about 1.2 s ahead of Programme for the same scene after
+/// the preview compositor was rebuilt, in the minutes after a seek. On the
+/// released 0.3.37 Windows build the gap followed the seek (Programme held the
+/// old position for seconds, the fault the test above is for) and a rebuild on
+/// its own added none. This keeps it that way: after a seek and a rebuild the
+/// preview compositor places the clip exactly where the programme's does, and
+/// pushes each frame within a few frames of its time, as the programme does.
 #[tokio::test(flavor = "multi_thread")]
-async fn explore_preview_against_programme() {
+async fn a_rebuilt_preview_stays_on_the_programme_timeline_after_a_seek() {
     let _ = gst::init();
-    let Some(path) = write_h264("pvw", 30) else {
-        println!("skipping: no x264enc");
+    let Some(path) = write_h264("pvw", 20) else {
+        println!("skipping: could not write an H.264 clip (x264enc, mp4mux)");
         return;
     };
     let mut cfg = programme_config(crate::config::Accel::Software);
@@ -228,7 +244,8 @@ async fn explore_preview_against_programme() {
     mix.start().expect("the programme starts");
     let start = Instant::now();
     let mut tick = Instant::now();
-    while start.elapsed() < Duration::from_secs(4) {
+    // Added once the programme has been up a while, so its shift is not zero.
+    while start.elapsed() < Duration::from_secs(2) {
         pump(&mut mix, &mut cmds, &mut bus, &mut tick).await;
     }
     let uri = crate::input::file_uri(&path);
@@ -238,61 +255,66 @@ async fn explore_preview_against_programme() {
     mix.take(Some(id.clone()), None).unwrap();
     let mv = mix.multiview_handle();
     let _mosaic = mv.subscribe(MultiviewRequest { fps: 25, width: 320 });
-    let mut pvw = Some(mv.subscribe_preview(PreviewRequest { fps: 25, width: 320, full: false }));
+    let first = mv.subscribe_preview(PreviewRequest { fps: 25, width: 320, full: false });
     let cell = crate::multiview::preview::Cell {
         source: id.clone(), x: 0, y: 0, width: 320, height: 180, alpha: 1.0, rotation: 0.0,
         crop: (0.0, 0.0, 0.0, 0.0), sizing: Default::default(), filters: vec![],
     };
-    let mut next = Instant::now() + Duration::from_secs(1);
-    let mut celled = false;
-    let mut rebuilt = false;
-    let mut seeked = false;
-    let mut probes: Vec<(String, gst::Element, Vec<(String, Probe)>, Probe)> = Vec::new();
     let vmix = by_name(&mix.program, "vmix").expect("vmix");
-    probes.push(("prog".into(), vmix.clone(), placements(&vmix), lateness(&vmix)));
-    while start.elapsed() < Duration::from_secs(24) {
+    let programme = clip_placement(&vmix);
+    let programme_late = lateness(&vmix);
+    let (mut celled, mut seeked, mut second) = (false, false, None);
+    let mut preview: Option<(gst::Element, Option<Probe>, Probe)> = None;
+    let mut seen = Vec::new();
+    while start.elapsed() < Duration::from_secs(14) {
         pump(&mut mix, &mut cmds, &mut bus, &mut tick).await;
         if !celled && mv.preview_built().is_some() {
             celled = true;
             mix.set_preview_cells(vec![cell.clone()]);
         }
-        if !seeked && start.elapsed() > Duration::from_secs(10) {
+        if !seeked && start.elapsed() > Duration::from_secs(5) {
             seeked = true;
-            eprintln!("SEEK {:?}", mix.seek(&id, 15000));
+            assert!(matches!(mix.seek(&id, 8000), SeekOutcome::Moved(_)), "the seek did not move the clip");
         }
-        if !rebuilt && start.elapsed() > Duration::from_secs(15) {
-            rebuilt = true;
-            pvw = Some(mv.subscribe_preview(PreviewRequest { fps: 10, width: 320, full: false }));
-            eprintln!("REBUILD asked at {:?}", start.elapsed());
+        // The rebuild: a client asks for the preview at another rate.
+        if second.is_none() && start.elapsed() > Duration::from_secs(8) {
+            second = Some(mv.subscribe_preview(PreviewRequest { fps: 10, width: 320, full: false }));
         }
-        if let Some(pipe) = mix.multiview.as_ref().map(|m| m.pipeline().clone()) {
-            for name in ["mv-comp", "pv-comp"] {
-                let Some(comp) = by_name(&pipe, name) else { continue };
-                let linked = comp.sink_pads().iter().filter(|p| p.peer().is_some()).count();
-                match probes.iter_mut().find(|p| p.0 == name) {
-                    Some(p) if p.1 == comp => {
-                        if p.2.len() < linked {
-                            p.2 = placements(&comp);
-                        }
-                    }
-                    Some(p) => *p = (name.into(), comp.clone(), placements(&comp), lateness(&comp)),
-                    None => probes.push((name.into(), comp.clone(), placements(&comp), lateness(&comp))),
+        let comp = mix.multiview.as_ref().and_then(|m| by_name(m.pipeline(), "pv-comp"));
+        if let Some(comp) = comp {
+            let stale = preview.as_ref().is_none_or(|(c, ..)| *c != comp);
+            if stale && second.is_some() {
+                preview = Some((comp.clone(), None, lateness(&comp)));
+            }
+            // The clip's pad is bound once the compositor is up.
+            if let Some((comp, place @ None, _)) = &mut preview {
+                if has_clip_pad(comp) {
+                    *place = Some(clip_placement(comp));
                 }
             }
         }
-        if Instant::now() >= next {
-            next = Instant::now() + Duration::from_millis(500);
-            let ms = |v: Option<i64>| v.map(|v| (v / 1_000_000).to_string()).unwrap_or("-".into());
-            let mut line = format!("{:>5}ms", start.elapsed().as_millis());
-            for (name, _, pads, late) in &probes {
-                line += &format!(" | {name} late {}", ms(*late.lock()));
-                for (n, p) in pads {
-                    line += &format!(" {}:{}", n.trim_start_matches("sink_"), ms(*p.lock()));
+        if start.elapsed() > Duration::from_secs(11) {
+            if let Some((_, Some(place), late)) = &preview {
+                let (p, l) = (*place.lock(), *late.lock());
+                let (q, k) = (*programme.lock(), *programme_late.lock());
+                if let (Some(p), Some(l), Some(q), Some(k)) = (p, l, q, k) {
+                    seen.push((p - q, l, k));
                 }
             }
-            eprintln!("{line}");
         }
     }
-    drop(pvw);
+    drop((first, second));
     mix.shutdown();
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    assert!(!seen.is_empty(), "the rebuilt preview never drew the clip");
+    let frame = 1_000_000_000 / 30;
+    for (apart, preview_late, programme_late) in &seen {
+        assert!(apart.abs() <= frame, "the rebuilt preview placed the clip {} ms from the programme", apart / 1_000_000);
+        assert!(
+            (preview_late - programme_late).abs() <= 6 * frame,
+            "the rebuilt preview pushed {} ms late against the programme's {} ms",
+            preview_late / 1_000_000,
+            programme_late / 1_000_000
+        );
+    }
 }
