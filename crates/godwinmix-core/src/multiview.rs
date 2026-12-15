@@ -262,8 +262,11 @@ impl Shared {
         if subs.is_empty() {
             return None;
         }
-        let fps = subs.iter().map(|(_, r)| r.fps).max().unwrap_or(0);
-        let width = subs.iter().map(|(_, r)| r.width).max().unwrap_or(0);
+        // A zero is "what is configured", so it counts as the configured
+        // value in the highest, not as nothing. Counted as zero, a client
+        // asking for the default lost to any client asking for less.
+        let fps = subs.iter().map(|(_, r)| if r.fps <= 0 { self.cfg.fps } else { r.fps }).max().unwrap_or(0);
+        let width = subs.iter().map(|(_, r)| if r.width <= 0 { self.cfg.width } else { r.width }).max().unwrap_or(0);
         Some(self.shape_of(MultiviewRequest { fps, width }))
     }
 
@@ -360,12 +363,13 @@ impl Shared {
         if subs.is_empty() {
             return None;
         }
-        let fps = subs.iter().map(|(_, r)| r.fps).max().unwrap_or(0);
+        // Zeros are the configured values, as in `asked`.
+        let fps = subs.iter().map(|(_, r)| if r.fps <= 0 { self.cfg.fps } else { r.fps }).max().unwrap_or(0);
         let fps = if fps <= 0 { self.cfg.fps } else { fps }.clamp(1, MAX_MOSAIC_FPS);
         if subs.iter().any(|(_, r)| r.full) {
             return Some(preview::PreviewShape::full(canvas, fps));
         }
-        let width = subs.iter().map(|(_, r)| r.width).max().unwrap_or(0);
+        let width = subs.iter().map(|(_, r)| if r.width <= 0 { self.cfg.width / 2 } else { r.width }).max().unwrap_or(0);
         let width = even(if width <= 0 { self.cfg.width / 2 } else { width }
             .clamp(MIN_MOSAIC_WIDTH, MAX_MOSAIC_WIDTH));
         let height = even(

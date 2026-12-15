@@ -46,7 +46,7 @@ use super::{clip_end, Command, Mixer, TimelineAligner};
 use crate::caps::CanvasCaps;
 use crate::gstutil::{self, BusEvent};
 use crate::input::InputPipeline;
-use crate::multiview::{preview::PreviewShape, Multiview, MultiviewHandle, MultiviewShape};
+use crate::multiview::{preview::PreviewShape, Demand, DemandAt, Multiview, MultiviewHandle, MultiviewShape};
 use anyhow::{Context, Result};
 use gstreamer as gst;
 use std::sync::Arc;
@@ -61,6 +61,9 @@ pub(super) struct Mosaic {
     /// The demand generation when the job went out. Unchanged at its return
     /// means nobody has come or gone since, and the build is what was asked.
     asked_at: u64,
+    /// Builds that failed in a row. A failed build is tried again after
+    /// `backoff::restart_delay` of this, for the clients already there.
+    failures: u32,
     /// Tests that drive a mixer with no loop run the job right here.
     #[cfg(test)]
     pub(super) inline: bool,
@@ -266,12 +269,20 @@ impl Mixer {
         match back {
             None => self.send_mosaic_job(wanted)?,
             Some(Err(e)) => {
-                // Not asked again: a build that failed once fails the same
-                // way, and the next subscriber's demand tries it afresh.
+                // Tried again after a wait. It used to wait for the next
+                // subscriber's demand instead, so the clients already there,
+                // who ask once, watched nothing until somebody else came.
+                // What fails on a busy machine (a thumbnail end refused while
+                // its source restarts, an element that would not start) is
+                // often gone a moment later.
                 self.mv.mark_built(None);
-                warn!(error = %e, "the multiview could not be built");
+                let wait = super::backoff::restart_delay(self.mosaic.failures);
+                self.mosaic.failures = self.mosaic.failures.saturating_add(1);
+                warn!(error = %e, failures = self.mosaic.failures, ?wait, "the multiview could not be built, trying again");
+                self.retry_mosaic_after(wait);
             }
             Some(Ok(built)) if self.still_asked(&built) => {
+                self.mosaic.failures = 0;
                 self.keep_mosaic(built)?;
                 // A width that moved while it was built is put right in
                 // place. A rate differs only when a held rate ran out
@@ -294,6 +305,20 @@ impl Mixer {
         self.preview_demand_now()?;
         self.broadcast_status();
         Ok(())
+    }
+
+    /// Ask again for what is wanted then, after `wait`, through the loop.
+    /// Nothing is asked when nobody wants a mosaic by then, and a demand
+    /// that finds the mosaic built or a job out does nothing.
+    fn retry_mosaic_after(&self, wait: std::time::Duration) {
+        let (mv, handle) = (self.mv.clone(), self.handle.clone());
+        self.rt.spawn(async move {
+            tokio::time::sleep(wait).await;
+            if let Some(shape) = mv.wanted() {
+                let at = DemandAt { demand: Demand::Build(shape), generation: mv.generation() };
+                let _ = handle.send(Command::Multiview(at));
+            }
+        });
     }
 
     /// True when the mosaic back from the worker is still the one to have:
