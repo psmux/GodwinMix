@@ -1133,9 +1133,6 @@ impl InputPipeline {
             .vtee
             .request_pad_simple("src_%u")
             .context("the source tee refused a pad for a thumbnail end")?;
-        // A tile joining must not make the decoder above wait on the
-        // programme branch. See `gstutil::hold_reconfigure`.
-        gstutil::hold_reconfigure(&teepad);
         if let Err(e) = teepad.link(&sink) {
             self.vtee.release_request_pad(&teepad);
             return Err(anyhow::Error::from(e).context("linking a thumbnail end onto the tee"));

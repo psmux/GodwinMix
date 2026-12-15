@@ -255,9 +255,6 @@ impl AudioTap {
             .tee
             .request_pad_simple("src_%u")
             .context("the raw audio tee refused a pad for monitoring")?;
-        // Listening in must not make the decoder above wait on the programme
-        // branch. See `gstutil::hold_reconfigure`.
-        gstutil::hold_reconfigure(&pad);
         if let Err(e) = pad.link(&sink) {
             self.tee.release_request_pad(&pad);
             return Err(anyhow::Error::from(e).context("linking the monitoring branch onto the audio tee"));

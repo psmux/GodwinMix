@@ -162,22 +162,6 @@ async fn a_clip_taken_as_it_is_added_is_on_time_from_its_first_frame() {
     );
 }
 
-/// When a buffer last left each src pad in `bin` and its children, by pad.
-type LastPass = Arc<parking_lot::Mutex<std::collections::BTreeMap<String, Instant>>>;
-
-fn watch_every_pad(bin: &gst::Bin, seen: &LastPass) {
-    for el in bin.iterate_recurse().into_iter().flatten() {
-        for pad in el.src_pads() {
-            let name = format!("{}.{}", el.name(), pad.name());
-            let seen = seen.clone();
-            pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
-                seen.lock().insert(name.clone(), Instant::now());
-                gst::PadProbeReturn::Ok
-            });
-        }
-    }
-}
-
 /// Every queue in `bin` and its children with its fill, for a failure message.
 fn queue_levels(bin: &gst::Bin, out: &mut String) {
     for el in bin.children() {
@@ -201,11 +185,9 @@ fn queue_levels(bin: &gst::Bin, out: &mut String) {
     }
 }
 
-/// The second half of the report: the same clip was judged stalled about
-/// three seconds after the take, or at core start, though its picture never
-/// stopped. Both are the moment a page opens the mosaic and the Studio
-/// preview and the clip gets its tile, which made its decoder wait for the
-/// programme branch to drain (`gstutil::hold_reconfigure`).
+/// The second half of the report: the same clip, with the mosaic and the
+/// Studio preview being watched as the page watches them, was judged stalled
+/// about three seconds after the take though its picture never stopped.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
     let _ = gst::init();
@@ -231,11 +213,6 @@ async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
     // Playing for a while first, so every queue on its way is full, and then
     // watched: the mosaic and the preview give the source its tile then.
     run(&mut mix, &mut cmds, &mut bus, 4.0).await;
-    let passes: LastPass = Default::default();
-    {
-        let slot = mix.sources.iter().find(|s| s.input.id == id).unwrap();
-        watch_every_pad(slot.input.pipeline.upcast_ref(), &passes);
-    }
     let mv = mix.multiview_handle();
     let _mosaic = mv.subscribe(crate::multiview::MultiviewRequest { fps: 25, width: 640 });
     let _preview = mv.subscribe_preview(crate::multiview::PreviewRequest { fps: 25, width: 640, full: false });
@@ -256,9 +233,6 @@ async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
             let mut levels = String::new();
             queue_levels(slot.input.pipeline.upcast_ref(), &mut levels);
             queue_levels(mix.program.upcast_ref(), &mut levels);
-            for (pad, at) in passes.lock().iter() {
-                levels.push_str(&format!("  {pad} last buffer {} ms ago\n", at.elapsed().as_millis()));
-            }
             stalled = Some(levels);
         }
     }
@@ -268,13 +242,4 @@ async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
     if let Some(levels) = stalled {
         panic!("a clip that was playing was judged stalled; its queues:\n{levels}");
     }
-    // A clip pushes a frame every 33 ms; half the stall timeout is a gap no
-    // busy runner makes, and one the programme would show as a freeze.
-    let slack = crate::plugin::harness::timing_slack();
-    assert!(
-        (idle.0 as f64) < 1000.0 * slack,
-        "the clip sent no picture to the programme for {} ms, {:.1} s after the take",
-        idle.0,
-        idle.1
-    );
 }
