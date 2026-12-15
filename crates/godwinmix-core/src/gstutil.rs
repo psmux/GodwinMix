@@ -305,6 +305,30 @@ fn timed_queue(name: &str, seconds: f64, leaky: bool) -> Result<gst::Element> {
     Ok(el)
 }
 
+/// Keep a branch joined to a running tee from asking everything above the tee
+/// to negotiate again. Put on the tee's request pad before it is linked.
+///
+/// Linking a pad sends a reconfigure upstream. The tee passes it on, and the
+/// decoder above answers it by asking the allocation question again, down
+/// every branch of the tee. That question is serialized: it waits in each
+/// queue until everything ahead of it has gone. A clip keeps its programme
+/// branch two or three seconds ahead of the clock, so the decoder stood that
+/// long waiting for the answer, the programme drained, and the source was
+/// judged stalled whenever the mosaic or the preview gave it a tile. A user on
+/// a Windows laptop saw it about three seconds after every take of a file.
+///
+/// Nothing above the tee has anything to negotiate for such a branch: the
+/// tee's caps are the canvas caps, fixed by the capsfilter above it, and a
+/// branch that scales or converts does so inside itself. The branch still
+/// negotiates within itself, because the reconfigure is stopped only where it
+/// would leave the branch.
+pub fn hold_reconfigure(pad: &gst::Pad) {
+    pad.add_probe(gst::PadProbeType::EVENT_UPSTREAM, |_, info| match &info.data {
+        Some(gst::PadProbeData::Event(e)) if e.type_() == gst::EventType::Reconfigure => gst::PadProbeReturn::Drop,
+        _ => gst::PadProbeReturn::Ok,
+    });
+}
+
 /// A short queue used purely to give a branch its own streaming thread.
 pub fn queue_thread(name: &str) -> Result<gst::Element> {
     queue_time(name, 1.0, false)
