@@ -69,13 +69,6 @@ export function on(target, type, fn, opts) {
   return () => target.removeEventListener(type, fn, opts);
 }
 
-/** Ids that are legible in the DOM and unique enough. No UUIDs (principle 5). */
-let counter = 0;
-export function uid(prefix) {
-  counter += 1;
-  return `${prefix || "id"}-${counter}`;
-}
-
 export function fmtDuration(secs) {
   const s = Math.max(0, Math.floor(secs || 0));
   const h = Math.floor(s / 3600);

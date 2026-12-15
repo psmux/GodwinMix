@@ -542,6 +542,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("shell/scene-health.js", include_str!("../../../ui/shell/scene-health.js")),
     ("shell/palette.js", include_str!("../../../ui/shell/palette.js")),
     ("shell/lazy-action.js", include_str!("../../../ui/shell/lazy-action.js")),
+    ("shell/lazy-panel.js", include_str!("../../../ui/shell/lazy-panel.js")),
     ("shell/restart-bar.js", include_str!("../../../ui/shell/restart-bar.js")),
     ("shell/restart-check.js", include_str!("../../../ui/shell/restart-check.js")),
     ("shell/cutout-ready.js", include_str!("../../../ui/shell/cutout-ready.js")),
@@ -1407,7 +1408,11 @@ mod tests {
         // Raised to 403 kB for signing in with a username: the page closing
         // its socket on 4401 and the refusal naming the person's role. The
         // sign in page, the Users card and the password dialogs load when
-        // first needed. Measured at 411986.
+        // first needed. Measured at 411986. The custom stylesheet link and the
+        // mosaic width fixes then took it to 413303, over; it came back under
+        // with no raise by deleting three exports nothing imported and giving
+        // the six panels that load on first show one shared element
+        // (shell/lazy-panel.js) in place of six copies. Measured at 411798.
         assert!(
             bytes < 403 * 1024,
             "the page loads {} files and {bytes} bytes, over the 403 kB budget",
@@ -1467,6 +1472,8 @@ mod tests {
         // budget, for the same three: measured at 523346 bytes. Raised to
         // 513 kB with the page's own budget, for signing in with a username;
         // the composer's files did not grow. Measured at 524652 bytes.
+        // Over at 525969 after the same two changes the page's own budget
+        // names, and back under with the same cuts: measured at 524464 bytes.
         assert!(bytes < 513 * 1024, "the page with the composer open is {bytes} bytes, over the 513 kB budget");
     }
 

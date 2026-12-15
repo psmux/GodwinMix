@@ -8,16 +8,6 @@
 // protocol is reachable by name even when no panel has a button for it.
 
 const commands = new Map();
-const listeners = new Set();
-
-export function onCommandsChanged(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
-function changed() {
-  for (const fn of listeners) fn();
-}
 
 /**
  * `keywords` are other names the palette finds it by, as another product calls it.
@@ -28,11 +18,7 @@ function changed() {
 export function register(cmd) {
   if (!cmd || !cmd.id || typeof cmd.run !== "function") throw new Error("a command needs an id and a run function");
   commands.set(cmd.id, Object.assign({ group: "General" }, cmd));
-  changed();
-  return () => {
-    commands.delete(cmd.id);
-    changed();
-  };
+  return () => commands.delete(cmd.id);
 }
 
 /** Register several and get one removal for the lot. */

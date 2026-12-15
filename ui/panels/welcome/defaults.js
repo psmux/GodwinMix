@@ -40,12 +40,8 @@ function resolvePanels(layout) {
   return out;
 }
 
-/** What the core last told us, so the welcome panel and Settings agree. */
+/** What the core last told us. */
 let current = null;
-
-export function coreUi() {
-  return current;
-}
 
 /**
  * Read `core.info` and apply what it says. Called once at boot, and again

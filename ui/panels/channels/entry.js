@@ -1,18 +1,11 @@
 // Channels. Only this loads with the page; the panel loads with its tab.
 import { lazyAction } from "../../shell/lazy-action.js";
 import { registerAll } from "../../shell/commands.js";
+import { lazyPanel } from "../../shell/lazy-panel.js";
 const load = () => import("./panel.js");
 const go = () => import("./go.js");
 export const addChannel = lazyAction(() => load().then((m) => m.addChannel), "Add Channel");
-class Channels extends HTMLElement {
-  static get panel() { return { id: "core/channels", title: "Channels", tag: "gmx-channels" }; }
-  setClient(c) { this.client = c; }
-  connectedCallback() { load().then((m) => m.mount(this)); }
-  disconnectedCallback() { this.view?.stop(); }
-  setWorkspaceActive(on) { this.view?.[on ? "start" : "stop"](); }
-}
-customElements.define("gmx-channels", Channels);
-window.godwinmixPanels?.push(Channels);
+lazyPanel({ id: "core/channels", title: "Channels", tag: "gmx-channels" }, load);
 const livebox = lazyAction(() => load().then((m) => m.importLivebox), "Bring channels from Livebox");
 // The keywords are what Livebox and most encoders call these, so a person
 // moving over finds them by the words they already have.
