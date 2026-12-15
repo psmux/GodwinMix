@@ -153,6 +153,22 @@ fn placements(comp: &gst::Element) -> Vec<(String, Arc<PMutex<Option<i64>>>)> {
         .collect()
 }
 
+async fn pump(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mpsc::Receiver<BusEvent>, tick: &mut Instant) {
+    while let Ok(ev) = bus.try_recv() {
+        let _ = mix.handle(Command::Bus(ev));
+    }
+    while let Ok(cmd) = cmds.try_recv() {
+        let _ = mix.handle(cmd);
+    }
+    if Instant::now() >= *tick {
+        mix.tick();
+        *tick = Instant::now() + TICK;
+    }
+    tokio::time::sleep(Duration::from_millis(10)).await;
+}
+
+type Probe = Arc<PMutex<Option<i64>>>;
+
 #[tokio::test(flavor = "multi_thread")]
 async fn explore_preview_against_programme() {
     let _ = gst::init();
@@ -168,6 +184,11 @@ async fn explore_preview_against_programme() {
     cfg.multiview.linger_secs = 0;
     let (mut mix, _handle, mut cmds, mut bus) = Mixer::build(cfg).expect("mixer builds");
     mix.start().expect("the programme starts");
+    let start = Instant::now();
+    let mut tick = Instant::now();
+    while start.elapsed() < Duration::from_secs(4) {
+        pump(&mut mix, &mut cmds, &mut bus, &mut tick).await;
+    }
     let uri = crate::input::file_uri(&path);
     let src: SourceConfig = toml::from_str(&format!("id = \"clip\"\nuri = \"{uri}\"\n")).unwrap();
     mix.add_source(&src, None).expect("the clip is added");
@@ -180,76 +201,55 @@ async fn explore_preview_against_programme() {
         source: id.clone(), x: 0, y: 0, width: 320, height: 180, alpha: 1.0, rotation: 0.0,
         crop: (0.0, 0.0, 0.0, 0.0), sizing: Default::default(), filters: vec![],
     };
-    let start = Instant::now();
-    let mut tick = Instant::now();
     let mut next = Instant::now() + Duration::from_secs(1);
     let mut celled = false;
     let mut rebuilt = false;
-    let mut probes: Option<(gst::Element, Vec<(String, Arc<PMutex<Option<i64>>>)>, Arc<PMutex<Option<i64>>>)> = None;
+    let mut seeked = false;
+    let mut probes: Vec<(String, gst::Element, Vec<(String, Probe)>, Probe)> = Vec::new();
     let vmix = by_name(&mix.program, "vmix").expect("vmix");
-    let prog = placements(&vmix);
-    let prog_late = lateness(&vmix);
-    while start.elapsed() < Duration::from_secs(20) {
-        while let Ok(ev) = bus.try_recv() {
-            let _ = mix.handle(Command::Bus(ev));
-        }
-        while let Ok(cmd) = cmds.try_recv() {
-            let _ = mix.handle(cmd);
-        }
-        if Instant::now() >= tick {
-            mix.tick();
-            tick = Instant::now() + TICK;
-        }
+    probes.push(("prog".into(), vmix.clone(), placements(&vmix), lateness(&vmix)));
+    while start.elapsed() < Duration::from_secs(24) {
+        pump(&mut mix, &mut cmds, &mut bus, &mut tick).await;
         if !celled && mv.preview_built().is_some() {
             celled = true;
             mix.set_preview_cells(vec![cell.clone()]);
         }
-        if !rebuilt && start.elapsed() > Duration::from_secs(9) {
+        if !seeked && start.elapsed() > Duration::from_secs(10) {
+            seeked = true;
+            eprintln!("SEEK {:?}", mix.seek(&id, 15000));
+        }
+        if !rebuilt && start.elapsed() > Duration::from_secs(15) {
             rebuilt = true;
-            let again = mv.subscribe_preview(PreviewRequest { fps: 10, width: 320, full: false });
-            pvw = Some(again);
-            probes = None;
+            pvw = Some(mv.subscribe_preview(PreviewRequest { fps: 10, width: 320, full: false }));
             eprintln!("REBUILD asked at {:?}", start.elapsed());
         }
-        let pipe = mix.multiview.as_ref().map(|m| m.pipeline().clone());
-        if let Some(pipe) = &pipe {
-            let comp = by_name(pipe, "pv-comp");
-            let stale = match (&probes, &comp) {
-                (Some((c, ..)), Some(now)) => c != now,
-                (None, Some(_)) => true,
-                _ => false,
-            };
-            if stale {
-                let comp = comp.unwrap();
-                probes = Some((comp.clone(), placements(&comp), lateness(&comp)));
-            } else if let Some((c, p, l)) = &mut probes {
-                // Pads bound after the probes went on.
-                if p.len() < c.sink_pads().iter().filter(|p| p.peer().is_some()).count() {
-                    *p = placements(c);
-                    let _ = l;
+        if let Some(pipe) = mix.multiview.as_ref().map(|m| m.pipeline().clone()) {
+            for name in ["mv-comp", "pv-comp"] {
+                let Some(comp) = by_name(&pipe, name) else { continue };
+                let linked = comp.sink_pads().iter().filter(|p| p.peer().is_some()).count();
+                match probes.iter_mut().find(|p| p.0 == name) {
+                    Some(p) if p.1 == comp => {
+                        if p.2.len() < linked {
+                            p.2 = placements(&comp);
+                        }
+                    }
+                    Some(p) => *p = (name.into(), comp.clone(), placements(&comp), lateness(&comp)),
+                    None => probes.push((name.into(), comp.clone(), placements(&comp), lateness(&comp))),
                 }
             }
         }
         if Instant::now() >= next {
             next = Instant::now() + Duration::from_millis(500);
             let ms = |v: Option<i64>| v.map(|v| (v / 1_000_000).to_string()).unwrap_or("-".into());
-            let mut line = format!("{:>5}ms prog late {}", start.elapsed().as_millis(), ms(*prog_late.lock()));
-            for (n, p) in &prog {
-                if let Some(v) = *p.lock() {
-                    line += &format!(" {n}:{}", v / 1_000_000);
-                }
-            }
-            if let Some((_, p, l)) = &probes {
-                line += &format!(" | pvw late {}", ms(*l.lock()));
-                for (n, p) in p {
-                    if let Some(v) = *p.lock() {
-                        line += &format!(" {n}:{}", v / 1_000_000);
-                    }
+            let mut line = format!("{:>5}ms", start.elapsed().as_millis());
+            for (name, _, pads, late) in &probes {
+                line += &format!(" | {name} late {}", ms(*late.lock()));
+                for (n, p) in pads {
+                    line += &format!(" {}:{}", n.trim_start_matches("sink_"), ms(*p.lock()));
                 }
             }
             eprintln!("{line}");
         }
-        tokio::time::sleep(Duration::from_millis(10)).await;
     }
     drop(pvw);
     mix.shutdown();
