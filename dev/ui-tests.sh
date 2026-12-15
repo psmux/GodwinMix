@@ -18,6 +18,8 @@
 # Usage: dev/ui-tests.sh [--keep] [--show]
 #   GMX_UI_PORT and GMX_UI_DEBUG_PORT pin the core's and Chrome's ports,
 #   for a machine shared with other runs; each is a free one otherwise.
+#   GMX_UI_CHROME_FLAGS adds flags to Chrome's, such as --no-sandbox where
+#   the machine has no user namespaces for its sandbox.
 #   --keep   leave the working directory and the core's log behind
 #   --show   run Chrome with a window, to watch it
 #
@@ -131,6 +133,8 @@ DEBUG_PORT="${GMX_UI_DEBUG_PORT:-$(free_port)}"
 echo "running the harness"
 "$CHROME" $HEADLESS \
     --disable-gpu \
+    --mute-audio \
+    ${GMX_UI_CHROME_FLAGS:-} \
     --no-first-run \
     --no-default-browser-check \
     --disable-background-networking \
