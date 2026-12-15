@@ -15,13 +15,15 @@
 # tray's `takeSlot` to prove a number counts the scenes when the collection has
 # any and the inputs when it has none.
 #
-# Usage: dev/ui-tests.sh [--keep] [--show]
+# Usage: dev/ui-tests.sh [--keep] [--show] [--release]
 #   GMX_UI_PORT and GMX_UI_DEBUG_PORT pin the core's and Chrome's ports,
 #   for a machine shared with other runs; each is a free one otherwise.
 #   GMX_UI_CHROME_FLAGS adds flags to Chrome's, such as --no-sandbox where
 #   the machine has no user namespaces for its sandbox.
-#   --keep   leave the working directory and the core's log behind
-#   --show   run Chrome with a window, to watch it
+#   --keep     leave the working directory and the core's log behind
+#   --show     run Chrome with a window, to watch it
+#   --release  build and run an optimised core, the build people run, which
+#              the drag's echo budget is held to at its 95th percentile
 #
 # Needs: cargo, python3, curl, node and Google Chrome.
 
@@ -32,9 +34,11 @@ TARGET="${CARGO_TARGET_DIR:-$REPO/target}"
 [[ "$TARGET" = /* ]] || TARGET="$REPO/$TARGET"
 KEEP=0
 HEADLESS="--headless=new"
+PROFILE=debug
 for arg in "$@"; do
     [[ "$arg" == "--keep" ]] && KEEP=1
     [[ "$arg" == "--show" ]] && HEADLESS=""
+    [[ "$arg" == "--release" ]] && PROFILE=release
 done
 
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
@@ -81,7 +85,7 @@ PORT="${GMX_UI_PORT:-$(free_port)}"
 BASE="http://127.0.0.1:$PORT"
 
 echo "building"
-(cd "$REPO" && cargo build --quiet) >"$WORK/build.log" 2>&1 || {
+(cd "$REPO" && cargo build --quiet $([[ $PROFILE == release ]] && echo --release)) >"$WORK/build.log" 2>&1 || {
     echo "cargo build failed, see $WORK/build.log" >&2
     KEEP=1
     exit 1
@@ -111,7 +115,7 @@ echo "starting a core on $BASE"
 # is its child, `$!` names the subshell, and the cleanup below kills the
 # subshell and leaves the core running: two orphaned mixers at forty percent
 # of a core each were found on this machine after a few runs of this script.
-(cd "$WORK" && GMX_UI_DEV=1 exec "$TARGET/debug/godwinmix" --config "$WORK/godwinmix.toml") >"$LOG" 2>&1 &
+(cd "$WORK" && GMX_UI_DEV=1 exec "$TARGET/$PROFILE/godwinmix" --config "$WORK/godwinmix.toml") >"$LOG" 2>&1 &
 CORE_PID=$!
 for _ in $(seq 1 120); do
     curl -fsS -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/core/info" >/dev/null 2>&1 && break
@@ -145,7 +149,7 @@ echo "running the harness"
     about:blank >"$WORK/chrome.log" 2>&1 &
 CHROME_PID=$!
 
-node "$REPO/dev/browser-run.mjs" "$DEBUG_PORT" "$BASE/test/?token=$TOKEN" 180
+node "$REPO/dev/browser-run.mjs" "$DEBUG_PORT" "$BASE/test/?token=$TOKEN&build=$PROFILE" 180
 RESULT=$?
 
 if [[ $RESULT -ne 0 ]]; then
