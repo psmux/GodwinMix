@@ -1,12 +1,35 @@
 use super::full_pool::{count_pad, silent};
 use super::*;
 
+/// `with_sources` with the programme encoder left on demand, so nothing
+/// encodes, because nothing here reads encoded frames.
+///
+/// The shared harness pins the encoder on for the tests that watch the
+/// encoder tee, and the encoder it picks is whatever the machine offers.
+/// On a Linux box with an Intel GPU that is `vah264enc`, and at this
+/// canvas size it fails on the `snow` test pattern ("Failed to create
+/// output buffer"). Its flow error went back up the raw tee into the
+/// compositor and stopped the whole programme, so every take from the
+/// third on counted no frames on any slot. That measured the encoder, not
+/// the slot pool these tests are about.
+async fn sources_without_encoder(ids: &[&str]) -> Mixer {
+    let mut cfg = programme_config(crate::config::Accel::Software);
+    cfg.program.encoder = "on-demand".into();
+    with_sources_cfg(ids, cfg).await
+}
+
+/// True when the programme compositor has stopped: an end of stream on its
+/// output, which is what a flow error from below leaves.
+fn programme_stopped(mix: &Mixer) -> bool {
+    mix.pool.compositor().static_pad("src").is_some_and(|p| p.pad_flags().contains(gst::PadFlags::EOS))
+}
+
 /// A source added to a full pool, then taken, is drawn: its frames reach the
 /// compositor pad of the slot it was given.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_source_added_to_a_full_pool_is_drawn_when_taken() {
     let ids = ["q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7"];
-    let mut mix = with_sources(&ids).await;
+    let mut mix = sources_without_encoder(&ids).await;
     mix.take(Some("q0".into()), None).unwrap();
     tokio::time::sleep(Duration::from_millis(300)).await;
     let late: SourceId = "late".into();
@@ -29,7 +52,7 @@ async fn a_source_added_to_a_full_pool_is_drawn_when_taken() {
 #[tokio::test(flavor = "multi_thread")]
 async fn every_source_is_drawn_after_takes_move_every_slot() {
     let ids = ["r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7"];
-    let mut mix = with_sources(&ids).await;
+    let mut mix = sources_without_encoder(&ids).await;
     // Two that take a slot each and send nothing, as phones do at first.
     mix.add_source(&silent("quiet-0"), None).unwrap();
     mix.add_source(&silent("quiet-1"), None).unwrap();
@@ -54,6 +77,7 @@ async fn every_source_is_drawn_after_takes_move_every_slot() {
             }
         }
     }
+    let stopped = programme_stopped(&mix);
     mix.shutdown();
-    assert!(dark.is_empty(), "taken and not drawn: {dark:?}");
+    assert!(dark.is_empty(), "taken and not drawn: {dark:?} (the programme compositor stopped: {stopped})");
 }
