@@ -110,7 +110,7 @@ fn placement(pad: &gst::Pad, extra: gst::Pad) -> Arc<PMutex<Option<i64>>> {
         if let (Some(seg), Some(pts)) = (seg, b.pts()) {
             if let Some(seg) = seg.segment().downcast_ref::<gst::ClockTime>() {
                 if let Some(rt) = seg.to_running_time_full(pts) {
-                    let rt = rt.into_positive().map(|t| t.nseconds() as i64).unwrap_or(0);
+                    let rt = match rt { gst::Signed::Positive(t) => t.nseconds() as i64, gst::Signed::Negative(t) => -(t.nseconds() as i64) };
                     *o.lock() = Some(rt + pad.offset() + extra.offset() - pts.nseconds() as i64);
                 }
             }
