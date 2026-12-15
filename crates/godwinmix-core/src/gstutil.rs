@@ -1402,6 +1402,85 @@ mod tests {
         assert!(after > before, "nothing came through the queue after the flush was ended");
     }
 
+    /// A flush stopped at a source's branch queue still clears what was queued
+    /// below it, as a slot queue is: a source's tee, a slot's valve and its
+    /// queue, with the compositor stood in for by a sink that holds its first
+    /// frame. Before 0.3.38 the frames of the old timeline stayed in the slot
+    /// queue and every one of them was drawn after the seek that flushed them.
+    #[test]
+    fn a_stopped_flush_still_clears_the_slot_queues_below_it() {
+        init();
+        let pipeline = gst::Pipeline::new();
+        let source = gstreamer_app::AppSrc::builder().format(gst::Format::Time).build();
+        let head = queue_thread("branch-q").unwrap();
+        stop_flushes_here(&head).unwrap();
+        let tee = make("tee", "branch-tee").unwrap();
+        let gate = make("valve", "slot-gate").unwrap();
+        let slot = queue_thread("slot-q").unwrap();
+        let sink = make("fakesink", "compositor-pad").unwrap();
+        sink.set_property("async", false);
+        sink.set_property("sync", false);
+        let chain = [source.upcast_ref(), &head, &tee, &gate, &slot, &sink];
+        pipeline.add_many(chain).unwrap();
+        gst::Element::link_many(chain).unwrap();
+
+        // The sink holds the first frame until it is let go, so the slot
+        // queue fills behind it the way a compositor pad makes it fill.
+        let held = Arc::new((std::sync::Mutex::new(true), std::sync::Condvar::new()));
+        let flushed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (old, new) = (Arc::new(std::sync::atomic::AtomicUsize::new(0)), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let (h, f, o, n) = (held.clone(), flushed.clone(), old.clone(), new.clone());
+        sink.static_pad("sink").unwrap().add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+            let offset = info.buffer().map(|b| b.offset()).unwrap_or(0);
+            if f.load(Ordering::SeqCst) {
+                if offset < 100 { &o } else { &n }.fetch_add(1, Ordering::SeqCst);
+            }
+            let (lock, wake) = &*h;
+            let mut hold = lock.lock().unwrap();
+            while *hold {
+                hold = wake.wait(hold).unwrap();
+            }
+            gst::PadProbeReturn::Ok
+        });
+        pipeline.set_state(gst::State::Playing).unwrap();
+        let push = |n: u64| {
+            let mut buffer = gst::Buffer::with_size(16).unwrap();
+            let b = buffer.get_mut().unwrap();
+            b.set_pts(gst::ClockTime::from_mseconds((n % 100) * 40));
+            b.set_offset(n);
+            let _ = source.push_buffer(buffer);
+        };
+        for n in 0..10 {
+            push(n);
+        }
+        let until = std::time::Instant::now() + Duration::from_secs(2);
+        while slot.property::<u32>("current-level-buffers") < 9 && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let queued = slot.property::<u32>("current-level-buffers");
+
+        // The seek: a flush into the branch queue, then a timeline from zero.
+        let entry = head.static_pad("sink").unwrap();
+        wake_chain(&entry);
+        resume_chain(&entry);
+        flushed.store(true, Ordering::SeqCst);
+        entry.send_event(gst::event::Segment::new(&gst::FormattedSegment::<gst::ClockTime>::new()));
+        for n in 100..105 {
+            push(n);
+        }
+        let (lock, wake) = &*held;
+        *lock.lock().unwrap() = false;
+        wake.notify_all();
+        let until = std::time::Instant::now() + Duration::from_secs(2);
+        while new.load(Ordering::SeqCst) < 5 && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        pipeline.set_state(gst::State::Null).unwrap();
+        assert_eq!(queued, 9, "the slot queue never filled behind the held frame, so this proves nothing");
+        assert_eq!(old.load(Ordering::SeqCst), 0, "frames of the old timeline came out of the slot queue after the flush");
+        assert_eq!(new.load(Ordering::SeqCst), 5, "the frames of the new timeline did not all come through");
+    }
+
     #[test]
     fn blocking_an_idle_pad_runs_the_work_inline() {
         init();
