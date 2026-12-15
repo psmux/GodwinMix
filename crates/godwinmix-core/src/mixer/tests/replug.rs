@@ -10,6 +10,7 @@
 //! seconds before anything is added, because a programme at zero hides it.
 
 use super::cable::Cable;
+use super::heard::Heard;
 use super::supervision::Rig;
 use super::*;
 
@@ -47,6 +48,7 @@ async fn pull_and_replug(cable: &Cable, uri: &str, lip: bool) -> Option<()> {
     // Software decoding, so the picture is decoded the same on every machine.
     cfg.hardware.decode = crate::config::Accel::Software;
     cfg.hardware.encode = crate::config::Accel::Software;
+    let (heard, _hearing) = Heard::start();
     let mut rig = Rig::new(cfg);
     rig.run(Duration::from_secs(6)).await;
     // The two seconds of the rig on 2026-10-10. Less, and a loaded CI runner
@@ -66,6 +68,7 @@ async fn pull_and_replug(cable: &Cable, uri: &str, lip: bool) -> Option<()> {
     cable.set(true);
     let back = rig.until("far", SourceState::Live, Duration::from_secs(40)).await;
     let tried = attempts(&rig);
+    let came_back = heard.mark();
 
     let (mut worst, mut series, mut last) = ((0i64, 0i64), Vec::new(), 0u64);
     for _ in 0..24 {
@@ -84,7 +87,10 @@ async fn pull_and_replug(cable: &Cable, uri: &str, lip: bool) -> Option<()> {
     assert!(stalled.is_some(), "{uri}: the pulled cable never read stalled");
     assert!(restarts >= 1, "{uri}: the stalled source was never restarted");
     assert!(back.is_some(), "{uri}: the source did not come back after the replug");
-    assert_eq!(again, 0, "{uri}: it was restarted {again} times after coming back");
+    // Why, from the mixer's own lines: a restart and the failure or stall
+    // that armed it.
+    let why = heard.since(came_back, "restart");
+    assert_eq!(again, 0, "{uri}: it was restarted {again} times after coming back:\n  {}", why.join("\n  "));
     assert_eq!(end, Some(SourceState::Live), "{uri}: it was not live twelve seconds after coming back");
     // The programme's mixers run a second behind the clock, so a picture a
     // second either side of now is still drawn; the fault put it as far ahead

@@ -6181,6 +6181,7 @@ mod tests {
     mod blackhole;
     mod bounded;
     mod cable;
+    mod heard;
     mod child_holds_clip;
     mod clip_end;
     mod clip_repeat;
