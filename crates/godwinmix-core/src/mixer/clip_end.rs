@@ -188,10 +188,25 @@ impl ClipEnd {
 
     /// Keep a clip's EOS off one more pad: a mosaic tile's entry, so the
     /// tile and the Studio preview drawn from it keep the last frame too.
+    ///
+    /// Each frame also leaves here with no duration: it is the tile's picture
+    /// until the next one comes. A held clip sends one frame and then nothing,
+    /// and a compositor built after it arrived (a preview or a mosaic built
+    /// again at another size or rate) starts its first output after that
+    /// frame's end. With its duration on, the compositor threw it away as too
+    /// old and drew the tile dark; without one it takes it and keeps it.
     pub fn keep_last_frame(pad: &gst::Pad) {
-        pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, |_pad, info| match info.event().map(|e| e.type_()) {
-            Some(gst::EventType::Eos) => gst::PadProbeReturn::Drop,
-            _ => gst::PadProbeReturn::Ok,
+        pad.add_probe(gst::PadProbeType::BUFFER | gst::PadProbeType::EVENT_DOWNSTREAM, |_pad, info| {
+            if let Some(gst::PadProbeData::Buffer(buffer)) = info.data.as_mut() {
+                if buffer.duration().is_some() {
+                    buffer.make_mut().set_duration(gst::ClockTime::NONE);
+                }
+                return gst::PadProbeReturn::Ok;
+            }
+            match info.event().map(|e| e.type_()) {
+                Some(gst::EventType::Eos) => gst::PadProbeReturn::Drop,
+                _ => gst::PadProbeReturn::Ok,
+            }
         });
     }
 
