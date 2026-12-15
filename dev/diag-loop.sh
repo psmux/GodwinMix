@@ -3,6 +3,7 @@
 # by side, and print what each failure said. Removed before merge.
 set -u
 lib=$(ls -t target/ci/deps/godwinmix_core-*.exe | head -1)
+echo "lib $lib"; ls -la target/ci/deps/*.exe | head; which gst-inspect-1.0 || true
 replay=$(ls -t target/ci/deps/replay-*.exe | head -1)
 rtsp="mixer::tests::replug::an_rtsp_camera_comes_back_from_a_pulled_cable_and_stays_on_time"
 mosaic="multiview::tests::a_subscriber_builds_the_mosaic_and_leaving_takes_it_away"
@@ -13,6 +14,7 @@ one() { # name exe filter
     echo "$1 ok"; return 0
   fi
   echo "$1 FAILED"; grep -E "panicked|restart|ahead each|assert|left:|right:|mosaic|frames" "diag/$1.log" | cut -c1-400 | tail -n 25
+  tail -n 8 "diag/$1.log" | cut -c1-300
   return 1
 }
 for round in $(seq 1 12); do
