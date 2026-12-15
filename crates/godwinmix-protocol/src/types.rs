@@ -694,16 +694,27 @@ pub fn uri_has_key(uri: &str) -> bool {
     !KEY_PLACEHOLDERS.iter().any(|marker| lower.contains(marker))
 }
 
-/// Strip credentials out of an RTMP URI before it goes anywhere near the UI.
-/// Stream keys live in the path of most CDN ingest URLs and must not be shown.
+/// Strip credentials out of a network address before it goes anywhere near
+/// the UI. Stream keys live in the path of most CDN ingest URLs, passwords in
+/// the user part of a camera's, and passphrases in the query of an SRT one,
+/// so a network address is cut back to its scheme and host.
+///
+/// A local file is shown whole: a path or a `file://` URI on the mixer's own
+/// disk carries no credentials, and it is the only thing that tells two clips
+/// apart. Cutting it back as well left every file source listed as "…" over
+/// REST and MCP. The same goes for the addresses of things the mixer draws
+/// itself (`template:`, `text:`) and a plugin source's type. A command line
+/// (`exec:`) can carry a password, so it is hidden.
 pub fn safe_uri_label(uri: &str) -> String {
     match uri.split_once("://") {
+        Some((scheme, _)) if scheme.eq_ignore_ascii_case("file") => uri.to_string(),
         Some((scheme, rest)) => {
-            let hostport = rest.split('/').next().unwrap_or(rest);
+            let hostport = rest.split(['/', '?', '#']).next().unwrap_or(rest);
             let host = hostport.rsplit('@').next().unwrap_or(hostport);
             format!("{scheme}://{host}/…")
         }
-        None => "…".to_string(),
+        None if uri.trim_start().to_ascii_lowercase().starts_with("exec:") => "exec:…".to_string(),
+        None => uri.to_string(),
     }
 }
 
