@@ -54,12 +54,17 @@ async fn explore_queue_levels_across_a_seek() {
     let start = Instant::now();
     let mut seeked = false;
     let mut next = Instant::now();
+    let mut tick = Instant::now();
     while start.elapsed() < Duration::from_secs(9) {
         while let Ok(ev) = bus.try_recv() {
             let _ = mix.handle(Command::Bus(ev));
         }
         while let Ok(cmd) = cmds.try_recv() {
             let _ = mix.handle(cmd);
+        }
+        if Instant::now() >= tick {
+            mix.tick();
+            tick = Instant::now() + TICK;
         }
         if !seeked && start.elapsed() > Duration::from_secs(3) {
             seeked = true;
