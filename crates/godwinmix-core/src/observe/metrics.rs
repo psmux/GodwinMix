@@ -656,6 +656,10 @@ pub fn set_encoder(stats: &crate::encoder::EncoderStats) {
         gauge("gmx_encoder_consumers", &[("kind", kind)]).set(n as f64);
     }
     counter("gmx_encoder_starts_total", &[]).set(stats.starts);
+    // Times the encoder failed and was rebuilt, on the next encoder when
+    // there is one. Not zero means the machine's first choice is not to be
+    // trusted with this programme.
+    counter("gmx_encoder_failures_total", &[]).set(stats.failures);
 }
 
 /// How full each source's queues are, read off the pipelines at scrape time.

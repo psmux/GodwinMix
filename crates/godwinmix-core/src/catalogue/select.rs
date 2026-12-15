@@ -185,6 +185,13 @@ impl Catalogue {
         })
     }
 
+    /// The video encoder this request gets on its own, for a programme whose
+    /// encoder failed and is built again on another. See
+    /// `mixer::encode_fallback`.
+    pub fn pick_video_encoder(&self, req: &Request, reg: &dyn Registry) -> Result<Chosen> {
+        self.pick_video(Role::Encode, req, reg, &mut Vec::new())
+    }
+
     fn carries_video(&self, req: &Request, codec: &str) -> bool {
         match req.container.as_deref().and_then(|c| self.container(c)) {
             Some(c) => c.carries_video(codec),

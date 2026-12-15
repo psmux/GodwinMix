@@ -49,13 +49,20 @@ use parking_lot::Mutex;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use tracing::{debug, info, warn};
+use tracing::{debug, error, info, warn};
 
+mod guard;
 mod raise;
 mod retire;
 
 /// How long shutdown waits for a start still opening the encoder.
 const SHUTDOWN_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// An encoder that fails more than `FAILURES_BEFORE_GIVING_UP` times inside
+/// this window is left off rather than rebuilt for ever. The raw programme
+/// carries on either way.
+const FAILURE_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
+const FAILURES_BEFORE_GIVING_UP: usize = 4;
 
 /// `[program] encoder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -93,12 +100,16 @@ impl EncoderPolicy {
 pub enum EncoderDemand {
     Attach { generation: u64 },
     Detach { generation: u64 },
+    /// The encode chain tagged `chain` answered a fatal flow error and its
+    /// guard swallowed it. Carries no generation: a failure is never stale.
+    Failed { chain: &'static str },
 }
 
 impl EncoderDemand {
     pub fn generation(self) -> u64 {
         match self {
             Self::Attach { generation } | Self::Detach { generation } => generation,
+            Self::Failed { .. } => 0,
         }
     }
 }
@@ -116,6 +127,11 @@ pub struct EncoderStats {
     pub total: u64,
     /// Times the chain has been started since boot.
     pub starts: u64,
+    /// Times an encode chain has failed since boot and been taken down.
+    pub failures: u64,
+    /// Set once a failure has moved the programme off the encoder it booted
+    /// with, or left it with none: what it is on now, in words.
+    pub fallback: Option<String>,
 }
 
 struct Shared {
@@ -131,6 +147,12 @@ struct Shared {
     generation: AtomicU64,
     running: AtomicBool,
     starts: AtomicU64,
+    /// Set from an encoder failure until the chain is joined again. While it
+    /// is set an `always` encoder asks for itself like an on-demand one, so
+    /// the steps of bringing it back are driven from the mixer's queue.
+    recovering: AtomicBool,
+    failures: AtomicU64,
+    fallback: Mutex<Option<String>>,
     demand: Option<DemandSink>,
 }
 
@@ -148,7 +170,7 @@ impl Shared {
     /// Work out what the current lease count implies and say so, carrying the
     /// generation the decision was made at.
     fn settle(&self) {
-        if self.policy == EncoderPolicy::Always {
+        if self.policy == EncoderPolicy::Always && !self.recovering.load(Ordering::SeqCst) {
             return;
         }
         // The count and the generation are read under the same lock, so the
@@ -191,6 +213,9 @@ impl EncoderHandle {
                 generation: AtomicU64::new(0),
                 running: AtomicBool::new(false),
                 starts: AtomicU64::new(0),
+                recovering: AtomicBool::new(false),
+                failures: AtomicU64::new(0),
+                fallback: Mutex::new(None),
                 demand,
             }),
         }
@@ -232,6 +257,8 @@ impl EncoderHandle {
             total: holders.values().sum(),
             consumers: holders,
             starts: self.shared.starts.load(Ordering::Relaxed),
+            failures: self.shared.failures.load(Ordering::Relaxed),
+            fallback: self.shared.fallback.lock().clone(),
         }
     }
 
@@ -252,6 +279,11 @@ impl EncoderHandle {
     /// and the fresh one decides. Without this a subscriber that arrived
     /// between the emptiness check and the delivery would see a detach applied
     /// after its own attach.
+    /// Say what the programme is encoding on after a failure, for `stats`.
+    pub fn note_fallback(&self, what: Option<String>) {
+        *self.shared.fallback.lock() = what;
+    }
+
     pub fn accepts(&self, demand: EncoderDemand) -> bool {
         self.shared.generation.load(Ordering::SeqCst) == demand.generation()
     }
@@ -305,6 +337,10 @@ pub struct EncodeChain {
     /// Head first. The head's sink pad is what the tee links to.
     chain: Vec<gst::Element>,
     pad: Option<gst::Pad>,
+    /// On the tee pad while joined: what stops a failing encoder from failing
+    /// the programme. See `guard`.
+    guard: Option<Arc<guard::Guard>>,
+    on_trip: Option<guard::OnTrip>,
 }
 
 impl EncodeChain {
@@ -320,7 +356,7 @@ impl EncodeChain {
             .and_then(|head| head.static_pad("sink"))
             .and_then(|sink| sink.peer())
             .filter(|peer| peer.parent().as_ref() == Some(tee.upcast_ref()));
-        Self { tag, tee: tee.clone(), chain, pad }
+        Self { tag, tee: tee.clone(), chain, pad, guard: None, on_trip: None }
     }
 
     pub fn is_attached(&self) -> bool {
@@ -362,6 +398,8 @@ impl EncodeChain {
     /// stream or a recording, sat at zero bytes for good.
     pub fn attach(&mut self) -> Result<()> {
         if self.pad.is_some() {
+            // Adopted joined, as `always` is: guarded all the same.
+            self.guard_pad();
             return Ok(());
         }
         self.raise().run(&AtomicBool::new(false))?;
@@ -394,6 +432,7 @@ impl EncodeChain {
         }
         gstutil::force_keyframe(&pad);
         self.pad = Some(pad);
+        self.guard_pad();
         debug!(chain = self.tag, "encode chain attached");
         Ok(())
     }
@@ -417,6 +456,7 @@ impl EncodeChain {
     /// that does: the chain to NULL and the tee pad released. See `retire`.
     fn unhook(&mut self) -> retire::Retire {
         let pad = self.pad.take();
+        self.guard = None;
         if let Some((pad, peer)) = pad.as_ref().and_then(|p| p.peer().map(|peer| (p, peer))) {
             if let Err(e) = pad.unlink(&peer) {
                 warn!(chain = self.tag, ?e, "could not unlink the encode chain");
@@ -428,6 +468,21 @@ impl EncodeChain {
             el.set_locked_state(true);
         }
         retire::Retire { tag: self.tag, tee: self.tee.clone(), pad, chain: self.chain.clone() }
+    }
+}
+
+impl EncodeChain {
+    fn guard_pad(&mut self) {
+        if self.guard.is_none() {
+            if let Some(pad) = &self.pad {
+                self.guard = Some(guard::install(pad, self.tag, self.on_trip.clone()));
+            }
+        }
+    }
+
+    /// Whether an element of this chain has this name.
+    fn owns(&self, name: &str) -> bool {
+        self.chain.iter().any(|e| e.name() == name)
     }
 }
 
@@ -446,11 +501,33 @@ pub struct Encoder {
     /// Set while a start is bringing the chains up on its own thread, and
     /// until the mixer thread has joined them or taken them down again.
     starting: Option<Arc<raise::Starting>>,
+    /// The chain whose failure is being recovered from, until it is back.
+    failed: Option<&'static str>,
+    /// The video chain is down after a failure and waits for the mixer to
+    /// build it again on another encoder. See `rebuild_due`.
+    rebuild: bool,
+    /// Failed too often to try again. See `FAILURE_WINDOW`.
+    gave_up: bool,
+    recent: Vec<std::time::Instant>,
 }
 
 impl Encoder {
-    pub fn new(handle: EncoderHandle, video: EncodeChain, audio: EncodeChain) -> Self {
-        Self { handle, video, audio, stopping: None, starting: None }
+    pub fn new(handle: EncoderHandle, mut video: EncodeChain, mut audio: EncodeChain) -> Self {
+        for chain in [&mut video, &mut audio] {
+            let (h, tag) = (handle.clone(), chain.tag);
+            chain.on_trip = Some(Arc::new(move || h.shared.ask(EncoderDemand::Failed { chain: tag })));
+        }
+        Self {
+            handle,
+            video,
+            audio,
+            stopping: None,
+            starting: None,
+            failed: None,
+            rebuild: false,
+            gave_up: false,
+            recent: Vec::new(),
+        }
     }
 
     pub fn handle(&self) -> EncoderHandle {
@@ -497,7 +574,17 @@ impl Encoder {
     /// consumer that arrived between the decision and the delivery from losing
     /// the encoder it just asked for.
     pub fn demand(&mut self, d: EncoderDemand) -> Result<()> {
-        if self.handle.policy() == EncoderPolicy::Always {
+        if let EncoderDemand::Failed { chain } = d {
+            self.fail(chain);
+            return Ok(());
+        }
+        if self.gave_up {
+            return Ok(());
+        }
+        if self.failed.is_some() {
+            return self.recover();
+        }
+        if self.handle.policy() == EncoderPolicy::Always && !self.handle.shared.recovering.load(Ordering::SeqCst) {
             return Ok(());
         }
         if !self.handle.accepts(d) {
@@ -591,6 +678,7 @@ impl Encoder {
     }
 
     fn mark_started(&self) {
+        self.handle.shared.recovering.store(false, Ordering::SeqCst);
         self.handle.mark_running(true);
         info!("programme encoder started for its first consumer");
     }
@@ -618,6 +706,108 @@ impl Encoder {
         }
         self.stopping = Some(done);
         info!("programme encoder stopping, nothing is reading it");
+    }
+
+    /// Which chain the element at this bus path belongs to, if either.
+    pub fn chain_owning(&self, src: &str) -> Option<&'static str> {
+        let name = src.rsplit(['/', ':']).next().unwrap_or(src);
+        [&self.video, &self.audio].into_iter().find(|c| c.owns(name)).map(|c| c.tag)
+    }
+
+    /// A chain failed: its guard tripped, or it posted an error. Both chains
+    /// are taken down and brought back, the video one on a new encoder that
+    /// the mixer builds (`rebuild_due`). The raw programme never stops: the
+    /// guard has already cut the chain off from it.
+    fn fail(&mut self, chain: &'static str) {
+        if self.failed.is_some() || self.gave_up {
+            return;
+        }
+        let now = std::time::Instant::now();
+        self.recent.retain(|t| now.duration_since(*t) < FAILURE_WINDOW);
+        self.recent.push(now);
+        self.handle.shared.failures.fetch_add(1, Ordering::Relaxed);
+        self.handle.shared.recovering.store(true, Ordering::SeqCst);
+        self.failed = Some(chain);
+        self.rebuild = chain == self.video.tag;
+        if self.recent.len() > FAILURES_BEFORE_GIVING_UP {
+            self.give_up(&format!(
+                "it failed {} times in {} s",
+                self.recent.len(),
+                FAILURE_WINDOW.as_secs()
+            ));
+        } else {
+            warn!(chain, "programme encoder failed; taking it down to bring it back");
+        }
+        if let Err(e) = self.recover() {
+            warn!(?e, "the programme encoder did not come back");
+        }
+    }
+
+    /// Leave the encoder off. The raw programme, the preview and the
+    /// multiview carry on; outputs get no new video until the core restarts.
+    pub fn give_up(&mut self, why: &str) {
+        self.gave_up = true;
+        self.rebuild = false;
+        self.handle.note_fallback(Some(format!("off: {why}")));
+        error!(%why, "the programme encoder is left off; the raw programme carries on, outputs get no encoded video until the core is restarted");
+    }
+
+    /// One step of bringing a failed encoder back. A step that has to wait
+    /// (a stop, a start) asks again on the mixer's queue when it is done, so
+    /// this runs until the chains are joined again.
+    fn recover(&mut self) -> Result<()> {
+        let busy = self.starting.as_ref().is_some_and(|s| !s.finished())
+            || self.stopping.as_ref().is_some_and(|done| !done.load(Ordering::SeqCst));
+        if busy {
+            return Ok(());
+        }
+        if self.video.is_attached() || self.audio.is_attached() || self.starting.is_some() {
+            self.starting = None;
+            self.stop();
+            return Ok(());
+        }
+        if self.rebuild {
+            return Ok(());
+        }
+        self.failed = None;
+        self.stopping = None;
+        if self.gave_up || !self.handle.wanted() {
+            self.handle.shared.recovering.store(false, Ordering::SeqCst);
+            return Ok(());
+        }
+        info!("programme encoder coming back after a failure");
+        self.start()
+    }
+
+    /// The video chain is down after a failure and its elements at NULL:
+    /// the mixer builds the new one now and hands it to `replace_video`.
+    pub fn rebuild_due(&self) -> bool {
+        self.rebuild
+            && self.starting.is_none()
+            && self.stopping.as_ref().is_none_or(|done| done.load(Ordering::SeqCst))
+            && !self.video.is_attached()
+    }
+
+    /// The video chain's elements, head first, the encoded tee last.
+    pub fn video_elements(&self) -> Vec<gst::Element> {
+        self.video.chain.clone()
+    }
+
+    /// Put a newly built video chain in place of the failed one and carry on
+    /// bringing the encoder back.
+    pub fn replace_video(&mut self, chain: Vec<gst::Element>) -> Result<()> {
+        self.video.chain = chain;
+        self.rebuild = false;
+        self.recover()
+    }
+
+    /// Carry on bringing a failed encoder back, or letting it go.
+    pub fn resume(&mut self) -> Result<()> {
+        if self.failed.is_some() {
+            self.recover()
+        } else {
+            Ok(())
+        }
     }
 
     /// Take everything down, for shutdown. A start still running is told to
