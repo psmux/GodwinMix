@@ -15,19 +15,21 @@
 use super::*;
 use std::sync::atomic::AtomicU64;
 
-/// A five second 1080p30 H.264 MP4 with AAC sound, the kind of file of the
+/// A 1080p30 H.264 MP4 with AAC sound, `secs` long, the kind of file of the
 /// report, or `None` where this GStreamer cannot write one.
-fn write_mp4() -> Option<std::path::PathBuf> {
-    let dir = std::env::temp_dir().join(format!("gmx-fresh-clip-{}", std::process::id()));
+fn write_mp4(name: &str, secs: u32) -> Option<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join(format!("gmx-fresh-clip-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join("clip.mp4");
     let desc = format!(
-        "videotestsrc num-buffers=150 pattern=ball ! video/x-raw,width=1920,height=1080,framerate=30/1 ! \
+        "videotestsrc num-buffers={} pattern=ball ! video/x-raw,width=1920,height=1080,framerate=30/1 ! \
          x264enc speed-preset=ultrafast key-int-max=60 ! h264parse ! mp4mux name=m ! filesink location=\"{}\" \
-         audiotestsrc num-buffers=235 samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! audioconvert ! \
+         audiotestsrc num-buffers={} samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! audioconvert ! \
          avenc_aac ! aacparse ! m.",
-        path.display().to_string().replace('\\', "/")
+        secs * 30,
+        path.display().to_string().replace('\\', "/"),
+        secs * 48000 / 1024 + 1,
     );
     let pipeline = gst::parse::launch(&desc).ok()?;
     pipeline.set_state(gst::State::Playing).ok()?;
@@ -115,7 +117,7 @@ async fn run(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mpsc
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clip_taken_as_it_is_added_is_on_time_from_its_first_frame() {
     let _ = gst::init();
-    let Some(path) = write_mp4().or_else(|| super::clip_end::write_clip("fresh")) else {
+    let Some(path) = write_mp4("on-time", 5).or_else(|| super::clip_end::write_clip("fresh")) else {
         println!("skipping: could not write a test clip");
         return;
     };
@@ -189,7 +191,7 @@ fn queue_levels(bin: &gst::Bin, out: &mut String) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
     let _ = gst::init();
-    let Some(path) = write_mp4().or_else(|| super::clip_end::write_clip("fresh-stall")) else {
+    let Some(path) = std::env::var("GMX_FRESH_CLIP").ok().map(std::path::PathBuf::from).or_else(|| write_mp4("stall", 20)) else {
         println!("skipping: could not write a test clip");
         return;
     };
@@ -201,9 +203,6 @@ async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
     cfg.multiview = crate::config::MultiviewConfig { width: 640, height: 360, fps: 25, linger_secs: 0, ..Default::default() };
     let (mut mix, _handle, mut cmds, mut bus) = Mixer::build(cfg).expect("mixer builds");
     mix.start().expect("the programme starts");
-    let mv = mix.multiview_handle();
-    let _mosaic = mv.subscribe(crate::multiview::MultiviewRequest { fps: 25, width: 640 });
-    let _preview = mv.subscribe_preview(crate::multiview::PreviewRequest { fps: 25, width: 640, full: false });
     run(&mut mix, &mut cmds, &mut bus, 2.0).await;
 
     let uri = crate::input::file_uri(&path);
@@ -211,11 +210,25 @@ async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
     mix.add_source(&src, None).expect("the clip is added");
     let id: SourceId = "clip".into();
     mix.take(Some(id.clone()), None).unwrap();
+    // Playing for a while first, so every queue on its way is full, and then
+    // watched: the mosaic and the preview give the source its tile then.
+    run(&mut mix, &mut cmds, &mut bus, 4.0).await;
+    let mv = mix.multiview_handle();
+    let _mosaic = mv.subscribe(crate::multiview::MultiviewRequest { fps: 25, width: 640 });
+    let _preview = mv.subscribe_preview(crate::multiview::PreviewRequest { fps: 25, width: 640, full: false });
     let mut stalled = None;
-    let until = Instant::now() + Duration::from_secs(5);
+    // The longest the clip's picture went without a frame crossing to the
+    // programme, once it had started, and when.
+    let mut idle = (0, 0.0);
+    let start = Instant::now();
+    let until = start + Duration::from_secs(10);
     while Instant::now() < until && stalled.is_none() {
-        run(&mut mix, &mut cmds, &mut bus, 0.1).await;
+        run(&mut mix, &mut cmds, &mut bus, 0.05).await;
         let slot = mix.sources.iter().find(|s| s.input.id == id).unwrap();
+        let now = slot.input.health.video_idle_ms().unwrap_or(0);
+        if now > idle.0 {
+            idle = (now, start.elapsed().as_secs_f64());
+        }
         if slot.input.observed_state() == SourceState::Stalled {
             let mut levels = String::new();
             queue_levels(slot.input.pipeline.upcast_ref(), &mut levels);
@@ -225,6 +238,7 @@ async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
     }
     mix.shutdown();
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    eprintln!("longest without a frame: {} ms, {:.1} s after the take", idle.0, idle.1);
     if let Some(levels) = stalled {
         panic!("a clip that was playing was judged stalled; its queues:\n{levels}");
     }
