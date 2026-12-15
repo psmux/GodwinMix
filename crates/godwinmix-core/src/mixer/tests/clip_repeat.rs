@@ -36,7 +36,8 @@ fn write_clip(name: &str, secs: u32) -> Option<std::path::PathBuf> {
 }
 
 /// A 640x360 H.264 MP4 with AAC sound, `secs` long, the kind of file of the
-/// report, or `None` where this GStreamer cannot write one.
+/// report: High profile with B-frames, as ffmpeg and most cameras write it.
+/// `None` where this GStreamer cannot write one.
 fn write_mp4(name: &str, secs: u32) -> Option<std::path::PathBuf> {
     let dir = std::env::temp_dir().join(format!("gmx-clip-repeat-mp4-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -44,7 +45,7 @@ fn write_mp4(name: &str, secs: u32) -> Option<std::path::PathBuf> {
     let path = dir.join("clip.mp4");
     let desc = format!(
         "videotestsrc num-buffers={} pattern=ball ! video/x-raw,width=640,height=360,framerate=30/1 ! \
-         x264enc speed-preset=ultrafast key-int-max=60 ! h264parse ! mp4mux name=m ! filesink location=\"{}\" \
+         x264enc speed-preset=veryfast key-int-max=60 bframes=2 ! video/x-h264,profile=high ! h264parse ! mp4mux name=m ! filesink location=\"{}\" \
          audiotestsrc num-buffers={} samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! audioconvert ! \
          avenc_aac ! aacparse ! m.",
         secs * 30,
