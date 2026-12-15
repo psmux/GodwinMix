@@ -98,6 +98,8 @@ struct Passes {
     ended: usize,
     left_live: Vec<SourceState>,
     restarted: bool,
+    /// The video decoders the clip was opened with.
+    decoders: Vec<String>,
 }
 
 /// How the clip is played: in what file, and with the mosaic up or not.
@@ -163,7 +165,7 @@ async fn go_round(name: &str, secs: u32, passes: usize, setup: Setup) -> Option<
 
     let tile = Arc::new(Arrivals::default());
     let mut events = mix.events.subscribe();
-    let mut run = Passes { per_pass: vec![], lengths_ms: vec![], ended: 0, left_live: vec![], restarted: false };
+    let mut run = Passes { per_pass: vec![], lengths_ms: vec![], ended: 0, left_live: vec![], restarted: false, decoders: vec![] };
     let mut live = false;
     let mut mark: Option<(Instant, u64)> = None;
     // A healthy run takes `passes` lengths after the first end. A frozen pass
@@ -196,6 +198,16 @@ async fn go_round(name: &str, secs: u32, passes: usize, setup: Setup) -> Option<
                     None => {
                         arrivals.reset();
                         let slot = mix.sources.iter().find(|s| s.input.id == id).unwrap();
+                        run.decoders = slot
+                            .input
+                            .pipeline
+                            .iterate_recurse()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|e| e.factory())
+                            .filter(|f| f.metadata("klass").is_some_and(|k| k.contains("Decoder/Video")))
+                            .map(|f| f.name().to_string())
+                            .collect();
                         if let Some(aligner) = &slot.aligner {
                             aligner.tiles.each(|pad| tile.watch(pad));
                         }
@@ -219,9 +231,9 @@ fn check(secs: u32, fps: u64, passes: usize, mosaic: bool, run: &Passes, seen: &
     let tile = seen.tile.longest_ms.load(Ordering::Relaxed);
     let tile_frames = seen.tile.frames.load(Ordering::Relaxed);
     println!(
-        "{secs} s clip: {} ends, frames per pass {:?}, pass lengths {:?} ms, longest gap {longest} ms, \
+        "{secs} s clip through {:?}: {} ends, frames per pass {:?}, pass lengths {:?} ms, longest gap {longest} ms, \
          tile {tile_frames} frames with longest gap {tile} ms",
-        run.ended, run.per_pass, run.lengths_ms
+        run.decoders, run.ended, run.per_pass, run.lengths_ms
     );
     assert!(
         run.per_pass.len() >= passes,
