@@ -33,6 +33,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Instant;
 
 mod aligner;
+mod pace;
 mod judge;
 
 pub use judge::{Judge, Verdict};
