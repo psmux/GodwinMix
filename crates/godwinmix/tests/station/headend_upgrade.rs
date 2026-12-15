@@ -38,12 +38,20 @@ fn has(list: &Value, id: &str) -> bool {
     list["shows"].as_array().is_some_and(|a| a.iter().any(|s| s["id"] == id))
 }
 
+/// Long enough for the headend to try a refused show again: on a start
+/// that finds the plan changed it makes the show anew, the governor may
+/// turn it down on a box busy with the rest of the suite, and the keeper
+/// tries again after 30 s. Twenty seconds gave up before that.
+fn patience() -> Duration {
+    Duration::from_secs(50).mul_f64(godwinmix_core::plugin::harness::timing_slack())
+}
+
 async fn until(ws: &mut Ws, mut id: u64, test: impl Fn(&Value) -> bool) -> Value {
     let started = Instant::now();
     loop {
         id += 1;
         let got = ok(&call(ws, id, "show.list", json!({})).await).clone();
-        if test(&got) || started.elapsed() > Duration::from_secs(20) {
+        if test(&got) || started.elapsed() > patience() {
             return got;
         }
         tokio::time::sleep(Duration::from_millis(300)).await;

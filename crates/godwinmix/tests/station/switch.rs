@@ -70,7 +70,11 @@ async fn compositing_turns_on_with_the_output_moved_and_off_again() {
         return eprintln!("ffmpeg is not installed; the switch test needs it as an RTMP server");
     };
     let (dir, port) = folder("switch");
-    let st = start(dir.clone(), port, &[]).await;
+    // Alone: the switch gives the moved output 30 s to come live from the
+    // new show process, which starts a mixer, an encoder and an RTMP
+    // connection. With the rest of the suite's stations starting on the
+    // same eight threads that can take longer, and the gap is never measured.
+    let st = start_alone(dir.clone(), port, &[]).await;
     let mut ws = rpc(&st, "").await;
     let output = format!("rtmp://127.0.0.1:{rtmp}/live/switch");
     let added = call(&mut ws, 1, "show.add", json!({

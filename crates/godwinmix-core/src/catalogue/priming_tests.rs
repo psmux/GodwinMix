@@ -54,8 +54,14 @@ fn beep() -> gst::Buffer {
 }
 
 /// Where the beep comes out of `encoder` and `decoder`, in milliseconds after
-/// it went in.
-fn measure(encoder: &str, decoder: &str) -> Option<f64> {
+/// it went in, or why it did not: the bus's error, or what the sink got.
+fn measure(encoder: &str, decoder: &str) -> Result<f64, String> {
+    let mut seen = Vec::new();
+    let got = measure_into(encoder, decoder, &mut seen);
+    got.ok_or_else(|| if seen.is_empty() { "nothing reached the sink".to_string() } else { seen.join("; ") })
+}
+
+fn measure_into(encoder: &str, decoder: &str, seen: &mut Vec<String>) -> Option<f64> {
     let line = format!(
         "appsrc name=src format=time caps=audio/x-raw,format=S16LE,layout=interleaved,rate=48000,channels=2 \
          ! audioconvert ! {encoder} name=enc ! aacparse ! {decoder} ! audioconvert \
@@ -69,15 +75,32 @@ fn measure(encoder: &str, decoder: &str) -> Option<f64> {
     src.push_buffer(beep()).ok()?;
     src.end_of_stream().ok()?;
     let mut onset = None;
+    let (mut samples, mut loudest) = (0, 0f32);
     while let Ok(sample) = sink.pull_sample() {
         let (Some(buf), Some(caps)) = (sample.buffer(), sample.caps()) else { continue };
+        samples += 1;
         let rate = caps.structure(0)?.get::<i32>("rate").ok()? as f64;
-        let pts = buf.pts()?.nseconds() as f64 / 1e9;
+        let Some(pts) = buf.pts() else {
+            seen.push(format!("buffer {samples} has no time"));
+            break;
+        };
+        let pts = pts.nseconds() as f64 / 1e9;
+        if let Ok(map) = buf.map_readable() {
+            loudest = map.chunks_exact(4).map(|f| f32::from_le_bytes([f[0], f[1], f[2], f[3]]).abs()).fold(loudest, f32::max);
+        }
         let map = buf.map_readable().ok()?;
         let frames = map.chunks_exact(8).map(|f| f32::from_le_bytes([f[0], f[1], f[2], f[3]]));
         if let Some(i) = frames.into_iter().position(|v| v.abs() > 0.25) {
             onset = Some((pts + i as f64 / rate) * 1000.0 - 500.0);
             break;
+        }
+    }
+    if onset.is_none() {
+        seen.push(format!("{samples} buffers, loudest {loudest:.3}"));
+        if let Some(msg) = pipeline.bus().and_then(|b| b.pop_filtered(&[gst::MessageType::Error])) {
+            if let gst::MessageView::Error(e) = msg.view() {
+                seen.push(format!("error from {:?}: {} ({:?})", e.src().map(|s| s.path_string()), e.error(), e.debug()));
+            }
         }
     }
     let _ = pipeline.set_state(gst::State::Null);
@@ -101,9 +124,12 @@ fn every_installed_aac_encoder_s_priming_delay_matches_the_catalogue() {
         }
         let want = e.priming_delay_ms.unwrap_or(0) as f64;
         for (decoder, _) in &decoders {
-            let Some(got) = measure(encoder, decoder) else {
-                wrong.push(format!("{encoder} through {decoder}: the beep never came out"));
-                continue;
+            let got = match measure(encoder, decoder) {
+                Ok(got) => got,
+                Err(why) => {
+                    wrong.push(format!("{encoder} through {decoder}: the beep never came out: {why}"));
+                    continue;
+                }
             };
             measured += 1;
             let got = got + decoder_trim_ms(decoder);

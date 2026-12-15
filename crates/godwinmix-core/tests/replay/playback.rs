@@ -15,17 +15,25 @@ use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// What went into the replay's decoder: time, decode only, and the address of
-/// the frame's bytes, which are the ring's own.
+/// What went into the replay's decoder since the last flush: time, decode
+/// only, and the address of the frame's bytes, which are the ring's own.
 type Seen = Arc<Mutex<Vec<(u64, bool, usize)>>>;
 
+/// The source plays from the moment it is loaded, so frames of that first run
+/// can still leave its queue after the probe goes on and before a seek's flush
+/// reaches the pad. A flush ends what came before it: only what follows the
+/// last one belongs to the play being checked.
 fn watch(pad: &gst::Pad) -> Seen {
     let seen: Seen = Arc::default();
     let s = seen.clone();
-    pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
-        if let Some(gst::PadProbeData::Buffer(b)) = &info.data {
-            let ptr = b.map_readable().map(|m| m.as_slice().as_ptr() as usize).unwrap_or(0);
-            s.lock().push((b.pts().map(|t| t.nseconds()).unwrap_or(0), b.flags().contains(gst::BufferFlags::DECODE_ONLY), ptr));
+    pad.add_probe(gst::PadProbeType::BUFFER | gst::PadProbeType::EVENT_FLUSH, move |_, info| {
+        match &info.data {
+            Some(gst::PadProbeData::Buffer(b)) => {
+                let ptr = b.map_readable().map(|m| m.as_slice().as_ptr() as usize).unwrap_or(0);
+                s.lock().push((b.pts().map(|t| t.nseconds()).unwrap_or(0), b.flags().contains(gst::BufferFlags::DECODE_ONLY), ptr));
+            }
+            Some(gst::PadProbeData::Event(e)) if e.type_() == gst::EventType::FlushStop => s.lock().clear(),
+            _ => {}
         }
         gst::PadProbeReturn::Ok
     });
