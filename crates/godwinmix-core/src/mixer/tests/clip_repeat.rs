@@ -1,0 +1,186 @@
+//! A longer clip set to repeat plays every pass, not every other one.
+//!
+//! The report: a file source with `at_end = "repeat"` went round, then
+//! Programme and Preview stood on one frame for exactly one clip length, then
+//! the next pass played, then it froze again, and the source was judged
+//! stalled in the frozen pass. A two second clip went round too fast to show
+//! it. These go round at least four times and watch the frames that reach the
+//! programme's compositor, by the wall clock, through every pass.
+
+use super::*;
+use std::sync::atomic::AtomicU64;
+
+/// A clip `secs` long with picture and sound, 25 frames a second. AVI with
+/// JPEG pictures, which every GStreamer install can write.
+fn write_clip(name: &str, secs: u32) -> Option<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join(format!("gmx-clip-repeat-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join("clip.avi");
+    let desc = format!(
+        "videotestsrc num-buffers={} pattern=ball ! video/x-raw,width=320,height=180,framerate=25/1 ! jpegenc ! \
+         avimux name=m ! filesink location=\"{}\" \
+         audiotestsrc num-buffers={} samplesperbuffer=1024 ! audio/x-raw,format=S16LE,rate=44100,channels=2 ! m.",
+        secs * 25,
+        path.display().to_string().replace('\\', "/"),
+        secs * 44100 / 1024 + 1,
+    );
+    let pipeline = gst::parse::launch(&desc).ok()?;
+    pipeline.set_state(gst::State::Playing).ok()?;
+    let done = pipeline.bus()?.timed_pop_filtered(
+        gst::ClockTime::from_seconds(60),
+        &[gst::MessageType::Eos, gst::MessageType::Error],
+    );
+    let _ = pipeline.set_state(gst::State::Null);
+    done.filter(|m| m.type_() == gst::MessageType::Eos).map(|_| path)
+}
+
+/// Frames reaching a pad, and the longest wall clock stretch with none.
+#[derive(Default)]
+struct Arrivals {
+    frames: AtomicU64,
+    longest_ms: AtomicU64,
+    last: parking_lot::Mutex<Option<Instant>>,
+}
+
+impl Arrivals {
+    fn watch(self: &Arc<Self>, pad: &gst::Pad) {
+        let me = self.clone();
+        pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+            me.frames.fetch_add(1, Ordering::Relaxed);
+            let now = Instant::now();
+            if let Some(before) = me.last.lock().replace(now) {
+                me.longest_ms.fetch_max((now - before).as_millis() as u64, Ordering::Relaxed);
+            }
+            gst::PadProbeReturn::Ok
+        });
+    }
+    /// Counted from now on: the gap since the last frame and the longest.
+    fn reset(&self) {
+        *self.last.lock() = None;
+        self.longest_ms.store(0, Ordering::Relaxed);
+    }
+}
+
+/// What a run of a repeating clip saw.
+struct Passes {
+    /// Frames into the programme's compositor between one end and the next.
+    per_pass: Vec<u64>,
+    /// Wall clock milliseconds between one end and the next.
+    lengths_ms: Vec<u64>,
+    ended: usize,
+    left_live: Vec<SourceState>,
+    restarted: bool,
+}
+
+async fn go_round(name: &str, secs: u32, passes: usize) -> Option<(Passes, Arc<Arrivals>)> {
+    let _ = gst::init();
+    let Some(path) = write_clip(name, secs) else {
+        println!("skipping: could not write a test clip with jpegenc and avimux");
+        return None;
+    };
+    let cfg = programme_config(crate::config::Accel::Software);
+    let (mut mix, _handle, mut cmds, mut bus) = Mixer::build(cfg).expect("mixer builds");
+    mix.start().expect("the programme starts");
+    let uri = crate::input::file_uri(&path);
+    let src: SourceConfig =
+        toml::from_str(&format!("id = \"clip\"\nuri = \"{uri}\"\nparams = {{ at_end = \"repeat\" }}\n")).unwrap();
+    mix.add_source(&src, None).expect("the clip is added");
+    let id: SourceId = "clip".into();
+    mix.take(Some(id.clone()), None).unwrap();
+    let arrivals = Arc::new(Arrivals::default());
+    let mut watched = 0;
+    mix.sources.iter().find(|s| s.input.id == id).unwrap().branch.pads.each(|pad| {
+        arrivals.watch(pad);
+        watched += 1;
+    });
+    assert!(watched > 0, "the clip is drawn on no compositor pad");
+
+    let mut events = mix.events.subscribe();
+    let mut run = Passes { per_pass: vec![], lengths_ms: vec![], ended: 0, left_live: vec![], restarted: false };
+    let mut live = false;
+    let mut mark: Option<(Instant, u64)> = None;
+    // A healthy run takes `passes` lengths after the first end. A frozen pass
+    // takes two, so the time is the healthy run's with a margin under that.
+    let until = Instant::now() + Duration::from_secs(secs as u64 * (passes as u64 + 1) + 4);
+    let mut next_tick = Instant::now();
+    while Instant::now() < until && run.ended <= passes {
+        while let Ok(ev) = bus.try_recv() {
+            let _ = mix.handle(Command::Bus(ev));
+        }
+        while let Ok(cmd) = cmds.try_recv() {
+            run.restarted |= matches!(cmd, Command::RetrySource(..) | Command::RestartSource(_));
+            let _ = mix.handle(cmd);
+        }
+        if Instant::now() >= next_tick {
+            mix.tick();
+            next_tick = Instant::now() + TICK;
+        }
+        while let Ok(envelope) = events.try_recv() {
+            if let Event::SourceEnded { .. } = envelope.event {
+                run.ended += 1;
+                let now = (Instant::now(), arrivals.frames.load(Ordering::Relaxed));
+                match mark.replace(now) {
+                    Some((at, frames)) => {
+                        run.per_pass.push(now.1 - frames);
+                        run.lengths_ms.push((now.0 - at).as_millis() as u64);
+                    }
+                    // Measured from the first end on: the first pass carries
+                    // the start up.
+                    None => arrivals.reset(),
+                }
+            }
+        }
+        let state = mix.sources.iter().find(|s| s.input.id == id).map(|s| s.input.observed_state());
+        if live && state != Some(SourceState::Live) {
+            run.left_live.extend(state.filter(|s| run.left_live.last() != Some(s)));
+        }
+        live |= state == Some(SourceState::Live);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    mix.shutdown();
+    Some((run, arrivals))
+}
+
+fn check(secs: u32, passes: usize, run: &Passes, arrivals: &Arrivals) {
+    let longest = arrivals.longest_ms.load(Ordering::Relaxed);
+    println!(
+        "{secs} s clip: {} ends, frames per pass {:?}, pass lengths {:?} ms, longest gap {longest} ms",
+        run.ended, run.per_pass, run.lengths_ms
+    );
+    assert!(
+        run.per_pass.len() >= passes,
+        "a {secs} s clip went round {} times in {} s, not {passes}: frames per pass {:?}, pass lengths {:?} ms",
+        run.per_pass.len(),
+        secs as usize * (passes + 1) + 4,
+        run.per_pass,
+        run.lengths_ms
+    );
+    let want = (secs as u64 * 25) * 9 / 10;
+    for (n, frames) in run.per_pass.iter().enumerate() {
+        assert!(*frames >= want, "pass {} put {frames} frames on programme, not {want}: {:?}", n + 2, run.per_pass);
+    }
+    for (n, ms) in run.lengths_ms.iter().enumerate() {
+        assert!(
+            *ms < secs as u64 * 1000 + 1000,
+            "pass {} took {ms} ms for a {secs} s clip: {:?}",
+            n + 2,
+            run.lengths_ms
+        );
+    }
+    assert!(longest < 1000, "the programme went {longest} ms with no frame of the clip while it repeated");
+    assert!(run.left_live.is_empty(), "the clip left live while it repeated: {:?}", run.left_live);
+    assert!(!run.restarted, "the clip was restarted rather than seeked");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_six_second_clip_set_to_repeat_plays_every_pass() {
+    let Some((run, arrivals)) = go_round("six", 6, 4).await else { return };
+    check(6, 4, &run, &arrivals);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fifteen_second_clip_set_to_repeat_plays_every_pass() {
+    let Some((run, arrivals)) = go_round("fifteen", 15, 4).await else { return };
+    check(15, 4, &run, &arrivals);
+}

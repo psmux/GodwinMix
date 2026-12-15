@@ -6183,6 +6183,7 @@ mod tests {
     mod cable;
     mod child_holds_clip;
     mod clip_end;
+    mod clip_repeat;
     mod encoder_failure;
     mod endurance;
     mod flush_window;
