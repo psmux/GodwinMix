@@ -142,3 +142,39 @@ fn programme_format(pipeline: &gst::Pipeline) -> Option<String> {
     caps.structure(0)?.get::<String>("format").ok()
 }
 
+
+/// The caps each compositor pad holds, by the event that brought them.
+fn caps_events(pipeline: &gst::Pipeline) -> Vec<(String, gst::Seqnum)> {
+    let vmix = pipeline.by_name("vmix").expect("the programme compositor");
+    vmix.sink_pads()
+        .into_iter()
+        .filter_map(|p| Some((p.name().to_string(), p.sticky_event::<gst::event::Caps>(0)?.seqnum())))
+        .collect()
+}
+
+/// A key going on or off relinks above the presenter's compositor pad, and
+/// the new link sends the same caps again. The compositor takes any caps
+/// event as a format change: it throws away the frame it was making and
+/// waits for a new buffer on every pad, which put a programme frame 70 to
+/// 90 ms late on a slow machine. The pad keeps the caps event it had.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_key_going_on_or_off_does_not_send_the_compositor_its_caps_again() {
+    let (handle, _frames, thread, pipeline) = running_with_pipeline();
+    add(&handle, SourceConfig::bare("set", "test://blue")).await;
+    add(&handle, SourceConfig::bare("presenter", "test://smpte")).await;
+    take(&handle, vec![full("set"), full("presenter")]).await;
+    settle(800).await;
+    let before = caps_events(&pipeline);
+    take(&handle, vec![full("set"), keyed("presenter", "color = \"#00c000\"")]).await;
+    settle(500).await;
+    let keyed_on = caps_events(&pipeline);
+    take(&handle, vec![full("set"), full("presenter")]).await;
+    settle(500).await;
+    let keyed_off = caps_events(&pipeline);
+    let bins = key_bins(&pipeline);
+    stop(handle, thread);
+    assert!(before.len() >= 2, "the set and the presenter both have caps: {before:?}");
+    assert!(bins.is_empty(), "the key came off again: {bins:?}");
+    assert_eq!(keyed_on, before, "the key going on sent a compositor pad its caps again");
+    assert_eq!(keyed_off, before, "the key coming off sent a compositor pad its caps again");
+}

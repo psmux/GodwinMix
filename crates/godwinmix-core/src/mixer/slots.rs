@@ -759,6 +759,7 @@ impl SlotPool {
             .request_pad_simple("sink_%u")
             .context("the compositor refused another slot pad")?;
         answer_allocation(&self.vmix, &pad);
+        keep_same_caps(&pad);
         // A slot arrives invisible and full canvas: nothing reaches programme
         // until a scene asks for it.
         set_u32(&pad, "zorder", Z_LIVE + index as u32);
@@ -1799,6 +1800,29 @@ fn answer_allocation(vmix: &gst::Element, pad: &gst::Pad) {
         };
         allocation.add_allocation_meta::<gstreamer_video::VideoMeta>(None);
         gst::PadProbeReturn::Handled
+    });
+}
+
+/// Stop a caps event that repeats the caps a slot pad already has.
+///
+/// Every relink above the pad sends the caps again: a key put on or taken
+/// off, a filter added. They are the same caps, but the compositor takes any
+/// caps event as a format change: it drops the frame it was about to make,
+/// renegotiates and waits for a new buffer on every pad. On air that is one
+/// programme frame late, about 80 ms on a slow machine, each time a key goes
+/// on or off. Caps that really differ still go through.
+fn keep_same_caps(pad: &gst::Pad) {
+    pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, |pad, info| {
+        let Some(gst::PadProbeData::Event(event)) = &info.data else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let gst::EventView::Caps(caps) = event.view() else {
+            return gst::PadProbeReturn::Ok;
+        };
+        match pad.current_caps() {
+            Some(have) if &*have == caps.caps() => gst::PadProbeReturn::Drop,
+            _ => gst::PadProbeReturn::Ok,
+        }
     });
 }
 
