@@ -43,7 +43,8 @@ impl TimelineAligner {
     /// takes it: the queue's src pad sends its segment again, shifted, ahead
     /// of this buffer, so the move holds from this frame on.
     fn on_arrival(&self, branch: usize, lead: i64) -> i64 {
-        if !self.clip || !self.first[branch].swap(false, Ordering::Relaxed) || lead >= 0 {
+        // Under a millisecond late is on time for any compositor.
+        if !self.clip || !self.first[branch].swap(false, Ordering::Relaxed) || lead > -1_000_000 {
             return lead;
         }
         let by = lead - ON_ARRIVAL_ROOM;
