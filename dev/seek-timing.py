@@ -1,8 +1,8 @@
 """Programme against Preview across a seek, read off the frames a client gets.
 
 Reads /mjpeg/program and /mjpeg/preview at once, keeps the newest frame of
-each, and saves both side by side in time once a second: once before a seek
-of the source `clip`, then every second after it. With a clip that has its
+each, and saves both side by side in time once a second: three times before
+a seek of the source `clip`, then every second after it. With a clip that has its
 timecode burned in, the saved pairs say how far Programme and Preview are
 apart and whether Programme went on showing the old position.
 
@@ -58,8 +58,9 @@ def seek():
 for name, path in (("program", "/mjpeg/program?fps=15"), ("preview", "/mjpeg/preview?fps=15")):
     threading.Thread(target=reader, args=(name, path), daemon=True).start()
 t0 = time.time()
-plan = [(2, lambda: save("s00-before")), (3, seek)]
-plan += [(3 + k, (lambda k=k: save(f"s{k:02d}-after"))) for k in range(1, 12)]
+plan = [(6 + k, (lambda k=k: save(f"b{k}-before"))) for k in range(3)]
+plan += [(9, seek)]
+plan += [(9 + k, (lambda k=k: save(f"s{k:02d}-after"))) for k in range(1, 12)]
 for at, act in plan:
     time.sleep(max(0, t0 + at - time.time()))
     act()
