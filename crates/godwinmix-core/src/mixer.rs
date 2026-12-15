@@ -1815,7 +1815,7 @@ impl Mixer {
         );
 
         let encode_ladder =
-            encode_fallback::Ladder::new(gfx.clone(), vars.clone(), av_offset_ns, sel.video_encode.clone());
+            encode_fallback::Ladder::new(gfx.clone(), vars, av_offset_ns, sel.video_encode.clone());
 
         // Raw program video for the multiview's return cell. It leaves the
         // same tee, so on a GPU entry it is the one branch that comes back to
