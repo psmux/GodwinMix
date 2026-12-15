@@ -29,6 +29,9 @@ export function shiny() {
   ];
 }
 
+/** Where the carousel is, for a failure to say. */
+const where = (n) => `top ${Math.round(n.getBoundingClientRect().top)} of ${innerHeight}, track ${getComputedStyle(n.querySelector(".pg-track")).display}, ${document.visibilityState}, focus ${document.hasFocus()}`;
+
 /** The store's stylesheet, which the carousel needs to scroll one slide at a time. */
 async function styled() {
   if (document.getElementById("gmx-store-css")) return;
@@ -54,7 +57,7 @@ export async function carouselTests(test, eq, ok) {
     eq(slides.map((s) => s.dataset.type), ["animation", "image", "video"]);
     eq(hero.querySelectorAll(".pg-dot").length, 3);
     ok(hero.querySelector(".pg-arrow.prev").disabled && !hero.querySelector(".pg-arrow.next").disabled, "at the start");
-    eq(gif.getAttribute("src"), GIF, "the GIF on screen plays");
+    eq(gif.getAttribute("src"), GIF, `the GIF on screen plays (${where(hero)})`);
     ok(!slides[2].querySelector("video").getAttribute("src"), "the video off screen loads nothing yet");
   });
   hero.querySelector(".pg-arrow.next").click();
@@ -81,7 +84,7 @@ export async function carouselTests(test, eq, ok) {
   await until(() => first.classList.contains("waiting"));
   test("store: with reduced motion nothing plays until Play is pressed", () => {
     ok(!first.querySelector("img").hasAttribute("src"), "no GIF by itself");
-    ok(first.classList.contains("waiting"), "a Play button over it");
+    ok(first.classList.contains("waiting"), `a Play button over it (${where(still)})`);
   });
   first.click();
   await until(() => first.querySelector("img").getAttribute("src") === GIF);
