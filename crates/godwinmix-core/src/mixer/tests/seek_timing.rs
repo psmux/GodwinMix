@@ -36,11 +36,45 @@ fn queues(pipeline: &gst::Pipeline) -> Vec<gst::Element> {
         .collect()
 }
 
+/// Frames reaching the compositor from a slot, counted when their position in
+/// the clip is before `before_ms`, once `armed` is set.
+fn count_old(vmix: &gst::Element, before_ms: u64, armed: Arc<std::sync::atomic::AtomicBool>) -> Arc<std::sync::atomic::AtomicU64> {
+    let old = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    for pad in vmix.sink_pads() {
+        let Some(peer) = pad.peer() else { continue };
+        if !peer.parent_element().is_some_and(|e| e.name().starts_with("slot-flip")) {
+            continue;
+        }
+        let (old, armed) = (old.clone(), armed.clone());
+        peer.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+            let Some(gst::PadProbeData::Buffer(b)) = &info.data else { return gst::PadProbeReturn::Ok };
+            if armed.load(Ordering::SeqCst) && b.pts().is_some_and(|p| p.mseconds() < before_ms) {
+                old.fetch_add(1, Ordering::SeqCst);
+            }
+            gst::PadProbeReturn::Ok
+        });
+    }
+    old
+}
+
+/// A seek on a clip that is on air, as a user on a Windows laptop did it: the
+/// clip plays, the scrubber moves it on, and the programme carries on from
+/// the new position.
+///
+/// The seek flushes the clip's own pipeline, and the flush crosses into the
+/// programme as far as the source's branch queue, `pgm-vq`, where it stops so
+/// that no flush reaches a compositor pad on air. Below that queue each slot
+/// queue was still holding a second of frames timed on the clip's old
+/// timeline. The frames of the new position queued up behind them with
+/// running times from zero again, so the slot queue read its level as 0 ms,
+/// filled to its byte backstop (60 frames, 186 MB at 1080p, the warning in
+/// the report), and the programme went on showing the old position for that
+/// second before it jumped.
 #[tokio::test(flavor = "multi_thread")]
-async fn explore_queue_levels_across_a_seek() {
+async fn a_seek_leaves_nothing_of_the_old_position_below_the_branch() {
     let _ = gst::init();
-    let Some(path) = write_h264("explore", 12) else {
-        println!("skipping: no x264enc");
+    let Some(path) = write_h264("seek", 12) else {
+        println!("skipping: could not write an H.264 clip (x264enc, mp4mux)");
         return;
     };
     let cfg = programme_config(crate::config::Accel::Software);
@@ -51,49 +85,39 @@ async fn explore_queue_levels_across_a_seek() {
     mix.add_source(&src, None).expect("the clip is added");
     let id: SourceId = "clip".into();
     mix.take(Some(id.clone()), None).unwrap();
-    let start = Instant::now();
-    let mut seeked = false;
-    let mut next = Instant::now();
+    let vmix = by_name(&mix.program, "vmix").expect("vmix");
+    let armed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let old = count_old(&vmix, 5500, armed.clone());
     let mut tick = Instant::now();
-    while start.elapsed() < Duration::from_secs(9) {
-        while let Ok(ev) = bus.try_recv() {
-            let _ = mix.handle(Command::Bus(ev));
-        }
-        while let Ok(cmd) = cmds.try_recv() {
-            let _ = mix.handle(cmd);
-        }
-        if Instant::now() >= tick {
-            mix.tick();
-            tick = Instant::now() + TICK;
-        }
-        if !seeked && start.elapsed() > Duration::from_secs(3) {
-            seeked = true;
-            let out = mix.seek(&id, 6000);
-            eprintln!("SEEK at {:?}: {out:?}", start.elapsed());
-        }
-        if Instant::now() >= next {
-            next = Instant::now() + Duration::from_millis(100);
-            let mut line = format!("{:>5}ms", start.elapsed().as_millis());
-            for q in queues(&mix.program) {
-                let n = q.name();
-                if !(n.starts_with("slot-q") || n.starts_with("pgm-vq")) {
-                    continue;
-                }
-                let b = q.property::<u32>("current-level-buffers");
-                if b == 0 {
-                    continue;
-                }
-                line += &format!(
-                    " {n}:{b}f/{}ms{}",
-                    q.property::<u64>("current-level-time") / 1_000_000,
-                    if crate::gstutil::backstop::held_by_backstop(&q) { "!BACKSTOP" } else { "" }
-                );
-            }
-            eprintln!("{line}");
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(3) {
+        pump(&mut mix, &mut cmds, &mut bus, &mut tick).await;
     }
+    armed.store(true, Ordering::SeqCst);
+    let moved = mix.seek(&id, 6000);
+    let mut held = Vec::new();
+    let after = Instant::now();
+    while after.elapsed() < Duration::from_secs(2) {
+        pump(&mut mix, &mut cmds, &mut bus, &mut tick).await;
+        for q in queues(&mix.program) {
+            if q.name().starts_with("slot-q") && crate::gstutil::backstop::held_by_backstop(&q) {
+                held.push(format!(
+                    "{} {} frames at {} ms after {} ms",
+                    q.name(),
+                    q.property::<u32>("current-level-buffers"),
+                    q.property::<u64>("current-level-time") / 1_000_000,
+                    after.elapsed().as_millis()
+                ));
+            }
+        }
+    }
+    let old = old.load(Ordering::SeqCst);
     mix.shutdown();
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    assert!(matches!(moved, SeekOutcome::Moved(_)), "the seek did not move the clip: {moved:?}");
+    assert!(held.is_empty(), "a slot queue filled by its backstop after the seek: {:?}", &held[..held.len().min(3)]);
+    // One frame may be on its way into the compositor when the seek lands.
+    assert!(old <= 2, "{old} frames of the old position reached the compositor after the seek");
 }
 
 use crate::multiview::{MultiviewRequest, PreviewRequest};
