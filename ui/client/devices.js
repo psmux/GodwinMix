@@ -14,8 +14,8 @@ import { addRequestFor, listPlugins } from "./kinds.js";
  * as `test://smpte/…` and an exact comparison never matches: the picker added
  * a second colour bars every time it was asked for the one the mixer had. An
  * address that is only a scheme and a host loses nothing to the cut, so the
- * cut form identifies it. One with a path does not, and two files would both
- * read `file:///…`, so those only ever match exactly.
+ * cut form identifies it. One with a path does not, so it only ever matches
+ * exactly; a local file is published whole, so it does.
  */
 export function sameAddress(published, wanted) {
   const have = String(published || "").trim().toLowerCase();

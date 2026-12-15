@@ -694,16 +694,29 @@ pub fn uri_has_key(uri: &str) -> bool {
     !KEY_PLACEHOLDERS.iter().any(|marker| lower.contains(marker))
 }
 
-/// Strip credentials out of an RTMP URI before it goes anywhere near the UI.
-/// Stream keys live in the path of most CDN ingest URLs and must not be shown.
+/// Strip credentials out of a network address before it goes anywhere near
+/// the UI. Stream keys live in the path of most CDN ingest URLs, passwords in
+/// the user part of a camera's, and passphrases in the query of an SRT one,
+/// so a network address is cut back to its scheme and host.
+///
+/// A local file is shown whole: a path or a `file://` URI on the mixer's own
+/// disk carries no credentials, and it is the only thing that tells two clips
+/// apart. Cutting it back as well left every file source listed as "…" over
+/// REST and MCP. The same goes for the addresses of things the mixer draws
+/// itself (`template:`, `text:`) and a plugin source's type. A command line
+/// (`exec:`) can carry a password, so it is hidden.
 pub fn safe_uri_label(uri: &str) -> String {
+    if uri.trim_start().to_ascii_lowercase().starts_with("exec:") {
+        return "exec:…".to_string();
+    }
     match uri.split_once("://") {
+        Some((scheme, _)) if scheme.eq_ignore_ascii_case("file") => uri.to_string(),
         Some((scheme, rest)) => {
-            let hostport = rest.split('/').next().unwrap_or(rest);
+            let hostport = rest.split(['/', '?', '#']).next().unwrap_or(rest);
             let host = hostport.rsplit('@').next().unwrap_or(hostport);
             format!("{scheme}://{host}/…")
         }
-        None => "…".to_string(),
+        None => uri.to_string(),
     }
 }
 
@@ -814,7 +827,31 @@ mod tests {
             safe_uri_label("rtmp://user:password@ingest.example.com/app/key"),
             "rtmp://ingest.example.com/…"
         );
-        assert_eq!(safe_uri_label("garbage"), "…");
+        assert_eq!(
+            safe_uri_label("srt://host:9000?mode=caller&passphrase=hunter22"),
+            "srt://host:9000/…"
+        );
+        assert_eq!(safe_uri_label("exec:ffmpeg -i rtmp://u:pw@h/k"), "exec:…");
+    }
+
+    #[test]
+    fn a_local_file_keeps_its_path() {
+        // A user on a Windows laptop added a clip and every listing showed
+        // "…" where its path should be. A path on the mixer's own disk
+        // carries no credentials, and it is what tells two clips apart.
+        for local in [
+            r"C:\Users\me\Videos\my clip.mp4",
+            "C:/media/clip.mp4",
+            "/media/clip.mp4",
+            "clip.mp4",
+            "file:///C:/media/clip.mp4",
+            "file:///media/clip.mp4",
+            "template:news-lower-third",
+            "text:",
+            "camera/usb-0",
+        ] {
+            assert_eq!(safe_uri_label(local), local);
+        }
     }
 
     #[test]
