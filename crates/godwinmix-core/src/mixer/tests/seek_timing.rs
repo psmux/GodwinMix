@@ -4,7 +4,7 @@ use super::*;
 use crate::multiview::{MultiviewRequest, PreviewRequest};
 use parking_lot::Mutex as PMutex;
 
-type Probe = Arc<PMutex<Option<i64>>>;
+pub(super) type Probe = Arc<PMutex<Option<i64>>>;
 
 pub(super) fn write_h264(name: &str, secs: u32) -> Option<std::path::PathBuf> {
     let dir = std::env::temp_dir().join(format!("gmx-seek-{name}-{}", std::process::id()));
@@ -146,7 +146,7 @@ async fn a_seek_leaves_nothing_of_the_old_position_below_the_branch() {
 /// Write into `out` the latest (running time less presentation time) of the
 /// frames leaving `pad`, plus `extra`'s pad offset: where on the shared clock
 /// a frame of the clip is due.
-fn placement(pad: &gst::Pad, extra: gst::Pad, out: Probe) {
+pub(super) fn placement(pad: &gst::Pad, extra: gst::Pad, out: Probe) {
     pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
         let Some(gst::PadProbeData::Buffer(b)) = &info.data else { return gst::PadProbeReturn::Ok };
         let seg = pad.sticky_event::<gst::event::Segment>(0);
@@ -164,7 +164,7 @@ fn placement(pad: &gst::Pad, extra: gst::Pad, out: Probe) {
 }
 
 /// How late on the clock `comp` pushes its frames, the latest one.
-fn lateness(comp: &gst::Element) -> Probe {
+pub(super) fn lateness(comp: &gst::Element) -> Probe {
     let out = Arc::new(PMutex::new(None));
     let o = out.clone();
     let pad = comp.static_pad("src").unwrap();
@@ -184,13 +184,13 @@ fn lateness(comp: &gst::Element) -> Probe {
     out
 }
 
-fn by_name(pipeline: &gst::Pipeline, name: &str) -> Option<gst::Element> {
+pub(super) fn by_name(pipeline: &gst::Pipeline, name: &str) -> Option<gst::Element> {
     pipeline.iterate_recurse().into_iter().filter_map(|e| e.ok()).find(|e| e.name() == name)
 }
 
 /// Where on the clock `comp` draws the clip: the programme's slots, or the
 /// preview's slots, whichever of them carries it.
-fn clip_placement(comp: &gst::Element) -> Probe {
+pub(super) fn clip_placement(comp: &gst::Element) -> Probe {
     let out: Probe = Arc::new(PMutex::new(None));
     for pad in comp.sink_pads() {
         let Some(peer) = pad.peer() else { continue };
@@ -202,11 +202,11 @@ fn clip_placement(comp: &gst::Element) -> Probe {
     out
 }
 
-fn has_clip_pad(comp: &gst::Element) -> bool {
+pub(super) fn has_clip_pad(comp: &gst::Element) -> bool {
     comp.sink_pads().iter().filter_map(|p| p.peer()?.parent_element()).any(|e| e.name().starts_with("pv-flip-clip"))
 }
 
-async fn pump(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mpsc::Receiver<BusEvent>, tick: &mut Instant) {
+pub(super) async fn pump(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mpsc::Receiver<BusEvent>, tick: &mut Instant) {
     while let Ok(ev) = bus.try_recv() {
         let _ = mix.handle(Command::Bus(ev));
     }

@@ -2440,6 +2440,11 @@ impl Mixer {
                 input.declares_seek(),
             )?)
         };
+        // A clip decodes only a short way ahead of the clock, so a tile or a
+        // preview that joins its tee later has a frame to draw at once.
+        if let (Some(a), Some(pad)) = (&aligner, input.taps().1.static_pad("sink")) {
+            a.pace(&pad);
+        }
 
         // Filters this source was configured with on its input side, put on
         // before it starts, so the first frame out of it is already keyed. The
@@ -6214,6 +6219,7 @@ mod tests {
     mod ts_beside_flv;
     mod seek_timing;
     mod held_preview;
+    mod preview_ahead;
     use crate::plugin::branch::meter_name;
     use super::*;
 
