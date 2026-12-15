@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tracing::{error, warn};
+use tracing::{debug, error, warn};
 
 pub mod backstop;
 pub mod decode_time;
@@ -572,17 +572,96 @@ pub fn answer_latency_here(element: &gst::Element) -> Result<()> {
 /// exactly as it did. What is below keeps running, and the compositor keeps
 /// the source's last frame up until the first new one, which is the freeze a
 /// restart wants.
+///
+/// What a flush would have thrown away below this queue is still thrown away,
+/// without the flush: see [`discard_queued_below`].
 pub fn stop_flushes_here(queue: &gst::Element) -> Result<()> {
     let pad = queue
         .static_pad("src")
         .with_context(|| format!("{} has no src pad", queue.name()))?;
     let kinds = gst::PadProbeType::EVENT_FLUSH | gst::PadProbeType::EVENT_DOWNSTREAM;
-    pad.add_probe(kinds, |_pad, info| match info.event().map(|e| e.type_()) {
-        Some(gst::EventType::FlushStart | gst::EventType::FlushStop) => gst::PadProbeReturn::Drop,
+    pad.add_probe(kinds, |pad, info| match info.event().map(|e| e.type_()) {
+        Some(gst::EventType::FlushStart) => gst::PadProbeReturn::Drop,
+        Some(gst::EventType::FlushStop) => {
+            discard_queued_below(pad);
+            gst::PadProbeReturn::Drop
+        }
         _ => gst::PadProbeReturn::Ok,
     })
     .with_context(|| format!("stopping flushes at {}", queue.name()))?;
     Ok(())
+}
+
+/// How many elements below a stopped flush [`discard_queued_below`] walks
+/// before it gives up on a path.
+const DISCARD_DEPTH: usize = 12;
+
+/// Throw away, as they leave, the frames already waiting in the first queue
+/// on every path below `src`, and nothing after them. Answers how many queues
+/// had something to throw away.
+///
+/// A flush that [`stop_flushes_here`] stops is one that restarts the stream's
+/// timeline: a source's flushing seek, or a source restarting in place. The
+/// queue it stops at is emptied, but each slot queue below the source's tee
+/// still held up to a second of frames timed on the old timeline. The frames
+/// of the new one arrived behind them with running times from zero again, so
+/// the slot queue read its level as the new frames' time less the old ones',
+/// which is nothing, and filled to its byte backstop: 60 frames of 1080p, 186
+/// MB, after a seek, while the programme went on showing the old position for
+/// the second those frames took to drain. Those are exactly the frames the
+/// flush was sent to clear.
+///
+/// So they are counted at the moment the flush stop goes by, which is when
+/// nothing new can have reached them yet (a flush stop takes the stream lock
+/// of the pad it passes, so the thread that fed them is out of its push), and
+/// that many items are dropped at each queue's src pad as they come out. The
+/// queue empties at once and the frame the compositor is holding stays up,
+/// which is the same freeze the stopped flush keeps for a restart. Any flush
+/// through the queue ends the count, since it empties the queue itself. The
+/// walk stops at the first queue on a path and at any aggregator, so it never
+/// reaches another source's frames.
+pub fn discard_queued_below(src: &gst::Pad) -> usize {
+    let aggregator = gst::glib::Type::from_name("GstAggregator");
+    let mut armed = 0;
+    let mut paths = vec![(src.clone(), 0usize)];
+    while let Some((pad, depth)) = paths.pop() {
+        let Some(element) = pad.peer().and_then(|p| p.parent_element()) else { continue };
+        if aggregator.is_some_and(|t| element.type_().is_a(t)) {
+            continue;
+        }
+        if element.factory().is_some_and(|f| f.name() == "queue") {
+            let queued = element.property::<u32>("current-level-buffers");
+            if let (true, Some(out)) = (queued > 0, element.static_pad("src")) {
+                discard_next(&out, queued);
+                debug!(queue = %element.name(), frames = queued, "discarding what a stopped flush left queued");
+                armed += 1;
+            }
+            continue;
+        }
+        if depth < DISCARD_DEPTH {
+            paths.extend(element.src_pads().into_iter().map(|p| (p, depth + 1)));
+        }
+    }
+    armed
+}
+
+/// Drop the next `count` buffers leaving `pad`, then let everything through.
+fn discard_next(pad: &gst::Pad, count: u32) {
+    let left = std::sync::atomic::AtomicU32::new(count);
+    let kinds = gst::PadProbeType::BUFFER | gst::PadProbeType::BUFFER_LIST | gst::PadProbeType::EVENT_FLUSH;
+    pad.add_probe(kinds, move |_, info| {
+        let items = match &info.data {
+            Some(gst::PadProbeData::Buffer(_)) => 1,
+            Some(gst::PadProbeData::BufferList(list)) => list.len() as u32,
+            _ => return gst::PadProbeReturn::Remove,
+        };
+        let before = left.load(std::sync::atomic::Ordering::Relaxed);
+        if before == 0 {
+            return gst::PadProbeReturn::Remove;
+        }
+        left.store(before.saturating_sub(items), std::sync::atomic::Ordering::Relaxed);
+        gst::PadProbeReturn::Drop
+    });
 }
 
 /// Declare a fixed latency budget at this element's src pad.
@@ -1321,6 +1400,85 @@ mod tests {
         assert!(flushing, "the queue's own src pad did not go flushing, so the queue was not flushed");
         assert_eq!(flushes.load(Ordering::SeqCst), 0, "a flush event got below the queue");
         assert!(after > before, "nothing came through the queue after the flush was ended");
+    }
+
+    /// A flush stopped at a source's branch queue still clears what was queued
+    /// below it, as a slot queue is: a source's tee, a slot's valve and its
+    /// queue, with the compositor stood in for by a sink that holds its first
+    /// frame. Before 0.3.38 the frames of the old timeline stayed in the slot
+    /// queue and every one of them was drawn after the seek that flushed them.
+    #[test]
+    fn a_stopped_flush_still_clears_the_slot_queues_below_it() {
+        init();
+        let pipeline = gst::Pipeline::new();
+        let source = gstreamer_app::AppSrc::builder().format(gst::Format::Time).build();
+        let head = queue_thread("branch-q").unwrap();
+        stop_flushes_here(&head).unwrap();
+        let tee = make("tee", "branch-tee").unwrap();
+        let gate = make("valve", "slot-gate").unwrap();
+        let slot = queue_thread("slot-q").unwrap();
+        let sink = make("fakesink", "compositor-pad").unwrap();
+        sink.set_property("async", false);
+        sink.set_property("sync", false);
+        let chain = [source.upcast_ref(), &head, &tee, &gate, &slot, &sink];
+        pipeline.add_many(chain).unwrap();
+        gst::Element::link_many(chain).unwrap();
+
+        // The sink holds the first frame until it is let go, so the slot
+        // queue fills behind it the way a compositor pad makes it fill.
+        let held = Arc::new((std::sync::Mutex::new(true), std::sync::Condvar::new()));
+        let flushed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (old, new) = (Arc::new(std::sync::atomic::AtomicUsize::new(0)), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let (h, f, o, n) = (held.clone(), flushed.clone(), old.clone(), new.clone());
+        sink.static_pad("sink").unwrap().add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+            let offset = info.buffer().map(|b| b.offset()).unwrap_or(0);
+            if f.load(Ordering::SeqCst) {
+                if offset < 100 { &o } else { &n }.fetch_add(1, Ordering::SeqCst);
+            }
+            let (lock, wake) = &*h;
+            let mut hold = lock.lock().unwrap();
+            while *hold {
+                hold = wake.wait(hold).unwrap();
+            }
+            gst::PadProbeReturn::Ok
+        });
+        pipeline.set_state(gst::State::Playing).unwrap();
+        let push = |n: u64| {
+            let mut buffer = gst::Buffer::with_size(16).unwrap();
+            let b = buffer.get_mut().unwrap();
+            b.set_pts(gst::ClockTime::from_mseconds((n % 100) * 40));
+            b.set_offset(n);
+            let _ = source.push_buffer(buffer);
+        };
+        for n in 0..10 {
+            push(n);
+        }
+        let until = std::time::Instant::now() + Duration::from_secs(2);
+        while slot.property::<u32>("current-level-buffers") < 9 && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let queued = slot.property::<u32>("current-level-buffers");
+
+        // The seek: a flush into the branch queue, then a timeline from zero.
+        let entry = head.static_pad("sink").unwrap();
+        wake_chain(&entry);
+        resume_chain(&entry);
+        flushed.store(true, Ordering::SeqCst);
+        entry.send_event(gst::event::Segment::new(&gst::FormattedSegment::<gst::ClockTime>::new()));
+        for n in 100..105 {
+            push(n);
+        }
+        let (lock, wake) = &*held;
+        *lock.lock().unwrap() = false;
+        wake.notify_all();
+        let until = std::time::Instant::now() + Duration::from_secs(2);
+        while new.load(Ordering::SeqCst) < 5 && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        pipeline.set_state(gst::State::Null).unwrap();
+        assert_eq!(queued, 9, "the slot queue never filled behind the held frame, so this proves nothing");
+        assert_eq!(old.load(Ordering::SeqCst), 0, "frames of the old timeline came out of the slot queue after the flush");
+        assert_eq!(new.load(Ordering::SeqCst), 5, "the frames of the new timeline did not all come through");
     }
 
     #[test]
