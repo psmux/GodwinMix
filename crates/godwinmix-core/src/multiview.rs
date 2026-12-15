@@ -613,6 +613,9 @@ impl MultiviewHandle {
 
     /// Called by the mixer when the pipeline has been created or destroyed.
     pub fn mark_built(&self, shape: Option<MultiviewShape>) {
+        // Held across the change so a frame `publish` is counting is counted
+        // wholly before it or not at all. See `Publisher::publish`.
+        let mut since = self.shared.since.lock();
         *self.shared.shape.lock() = shape;
         self.shared.built.store(shape.is_some(), Ordering::Release);
         self.shared.frames_out.store(0, Ordering::Relaxed);
@@ -620,7 +623,7 @@ impl MultiviewHandle {
         // The clock for the fps metric starts at the first frame out, not
         // here: the flag is set before the pipeline starts, and on a slow
         // machine the run up to the first frame read as half the rate.
-        *self.shared.since.lock() = None;
+        *since = None;
     }
 
     /// The shape the current demand implies, for the mixer to build at.
@@ -657,8 +660,18 @@ struct Publisher {
 
 impl Publisher {
     fn publish(&self, frame: Arc<[u8]>) {
-        self.shared.since.lock().get_or_insert_with(Instant::now);
-        self.shared.frames_out.fetch_add(1, Ordering::Relaxed);
+        {
+            // The pipeline stops on a thread of its own, so its last frame
+            // can come out after `mark_built(None)`. Counted, it started the
+            // fps clock again and the metric read a rate with no mosaic;
+            // sent, a client waiting for a new mosaic got the old one's.
+            let mut since = self.shared.since.lock();
+            if !self.shared.built.load(Ordering::Acquire) {
+                return;
+            }
+            since.get_or_insert_with(Instant::now);
+            self.shared.frames_out.fetch_add(1, Ordering::Relaxed);
+        }
         // A send failure just means nobody is watching.
         let _ = self.shared.frames.send(frame);
     }
@@ -1359,6 +1372,9 @@ mod latency_tests;
 mod preview_filter_tests;
 
 #[cfg(test)]
+mod late_frame_tests;
+
+#[cfg(test)]
 mod tests {
     /// The next frame a subscription delivers, inside `within`.
     ///
@@ -1413,6 +1429,7 @@ mod tests {
     async fn a_slow_reader_skips_to_the_newest_frame() {
         let h = handle();
         let mut sub = h.subscribe(MultiviewRequest::configured());
+        h.mark_built(Some(default_shape(&h)));
         assert!(sub.newest().is_none());
         for n in 1u8..=3 {
             h.publisher().publish(Arc::from(vec![n]));
