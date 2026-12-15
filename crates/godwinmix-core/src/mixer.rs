@@ -6164,6 +6164,7 @@ mod tests {
     mod stuck_detach;
     mod thumb;
     mod ts_beside_flv;
+    mod seek_timing;
     use crate::plugin::branch::meter_name;
     use super::*;
 
