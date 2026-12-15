@@ -140,7 +140,7 @@ async function bigTests(test, eq, ok) {
   stub.event("show.health", { id: "arts-10", health: { state: "alarm", alarms: [{ kind: "black", since_ms: Date.now() - 4000 }] } });
   await wait(80);
   test("a show.health event moves the show into alarm and the count with it", () => {
-    ok(/7 in alarm/.test(view.root.querySelector(".wl-summary").textContent), "seven now");
+    ok(/7 in alarm/.test(view.root.querySelector(".wl-summary").textContent), `seven now, the summary says ${view.root.querySelector(".wl-summary").textContent}`);
     ok(view.items.slice(0, 7).some((it) => it.show.id === "arts-10"), "and up among the alarms");
   });
 
