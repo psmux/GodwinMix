@@ -5195,11 +5195,13 @@ impl Mixer {
     /// reused the stale offset with no further segment coming to correct it.
     ///
     /// Seeking a source that is live on program is safe. The flush travels across
-    /// the proxy into this pipeline, which is what empties the queues holding the
-    /// old position, and it stops at the compositor and the audiomixer: the slate
-    /// and silence pads are never flushed, so neither aggregator forwards the
-    /// flush downstream and the encoder, the muxer and the RTMP connection never
-    /// see it. Verified by watching both mixers' source pads across a seek. What
+    /// the proxy into this pipeline as far as the branch's `pgm-vq` and the
+    /// mosaic tile's queue, where `gstutil::stop_flushes_here` stops it, and the
+    /// frames of the old position already queued below those (each slot queue
+    /// holds up to a second of them) are dropped as they leave
+    /// (`gstutil::discard_queued_below`). No flush reaches the compositor or
+    /// the audiomixer, so neither forwards one downstream and the encoder, the
+    /// muxer and the RTMP connection never see it. What
     /// the viewer gets is a few hundred milliseconds of the previous frame and no
     /// sound, the same gap the picture has, and then the new position.
     fn seek(&mut self, id: &SourceId, position_ms: u64) -> SeekOutcome {

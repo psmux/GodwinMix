@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tracing::{error, warn};
+use tracing::{debug, error, warn};
 
 pub mod backstop;
 pub mod decode_time;
@@ -572,17 +572,96 @@ pub fn answer_latency_here(element: &gst::Element) -> Result<()> {
 /// exactly as it did. What is below keeps running, and the compositor keeps
 /// the source's last frame up until the first new one, which is the freeze a
 /// restart wants.
+///
+/// What a flush would have thrown away below this queue is still thrown away,
+/// without the flush: see [`discard_queued_below`].
 pub fn stop_flushes_here(queue: &gst::Element) -> Result<()> {
     let pad = queue
         .static_pad("src")
         .with_context(|| format!("{} has no src pad", queue.name()))?;
     let kinds = gst::PadProbeType::EVENT_FLUSH | gst::PadProbeType::EVENT_DOWNSTREAM;
-    pad.add_probe(kinds, |_pad, info| match info.event().map(|e| e.type_()) {
-        Some(gst::EventType::FlushStart | gst::EventType::FlushStop) => gst::PadProbeReturn::Drop,
+    pad.add_probe(kinds, |pad, info| match info.event().map(|e| e.type_()) {
+        Some(gst::EventType::FlushStart) => gst::PadProbeReturn::Drop,
+        Some(gst::EventType::FlushStop) => {
+            discard_queued_below(pad);
+            gst::PadProbeReturn::Drop
+        }
         _ => gst::PadProbeReturn::Ok,
     })
     .with_context(|| format!("stopping flushes at {}", queue.name()))?;
     Ok(())
+}
+
+/// How many elements below a stopped flush [`discard_queued_below`] walks
+/// before it gives up on a path.
+const DISCARD_DEPTH: usize = 12;
+
+/// Throw away, as they leave, the frames already waiting in the first queue
+/// on every path below `src`, and nothing after them. Answers how many queues
+/// had something to throw away.
+///
+/// A flush that [`stop_flushes_here`] stops is one that restarts the stream's
+/// timeline: a source's flushing seek, or a source restarting in place. The
+/// queue it stops at is emptied, but each slot queue below the source's tee
+/// still held up to a second of frames timed on the old timeline. The frames
+/// of the new one arrived behind them with running times from zero again, so
+/// the slot queue read its level as the new frames' time less the old ones',
+/// which is nothing, and filled to its byte backstop: 60 frames of 1080p, 186
+/// MB, after a seek, while the programme went on showing the old position for
+/// the second those frames took to drain. Those are exactly the frames the
+/// flush was sent to clear.
+///
+/// So they are counted at the moment the flush stop goes by, which is when
+/// nothing new can have reached them yet (a flush stop takes the stream lock
+/// of the pad it passes, so the thread that fed them is out of its push), and
+/// that many items are dropped at each queue's src pad as they come out. The
+/// queue empties at once and the frame the compositor is holding stays up,
+/// which is the same freeze the stopped flush keeps for a restart. Any flush
+/// through the queue ends the count, since it empties the queue itself. The
+/// walk stops at the first queue on a path and at any aggregator, so it never
+/// reaches another source's frames.
+pub fn discard_queued_below(src: &gst::Pad) -> usize {
+    let aggregator = gst::glib::Type::from_name("GstAggregator");
+    let mut armed = 0;
+    let mut paths = vec![(src.clone(), 0usize)];
+    while let Some((pad, depth)) = paths.pop() {
+        let Some(element) = pad.peer().and_then(|p| p.parent_element()) else { continue };
+        if aggregator.is_some_and(|t| element.type_().is_a(t)) {
+            continue;
+        }
+        if element.factory().is_some_and(|f| f.name() == "queue") {
+            let queued = element.property::<u32>("current-level-buffers");
+            if let (true, Some(out)) = (queued > 0, element.static_pad("src")) {
+                discard_next(&out, queued);
+                debug!(queue = %element.name(), frames = queued, "discarding what a stopped flush left queued");
+                armed += 1;
+            }
+            continue;
+        }
+        if depth < DISCARD_DEPTH {
+            paths.extend(element.src_pads().into_iter().map(|p| (p, depth + 1)));
+        }
+    }
+    armed
+}
+
+/// Drop the next `count` buffers leaving `pad`, then let everything through.
+fn discard_next(pad: &gst::Pad, count: u32) {
+    let left = std::sync::atomic::AtomicU32::new(count);
+    let kinds = gst::PadProbeType::BUFFER | gst::PadProbeType::BUFFER_LIST | gst::PadProbeType::EVENT_FLUSH;
+    pad.add_probe(kinds, move |_, info| {
+        let items = match &info.data {
+            Some(gst::PadProbeData::Buffer(_)) => 1,
+            Some(gst::PadProbeData::BufferList(list)) => list.len() as u32,
+            _ => return gst::PadProbeReturn::Remove,
+        };
+        let before = left.load(std::sync::atomic::Ordering::Relaxed);
+        if before == 0 {
+            return gst::PadProbeReturn::Remove;
+        }
+        left.store(before.saturating_sub(items), std::sync::atomic::Ordering::Relaxed);
+        gst::PadProbeReturn::Drop
+    });
 }
 
 /// Declare a fixed latency budget at this element's src pad.
