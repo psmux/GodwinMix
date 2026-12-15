@@ -6135,6 +6135,7 @@ mod tests {
     mod clip_end;
     mod endurance;
     mod flush_window;
+    mod fresh_clip;
     mod full_pool;
     mod full_pool_draw;
     mod odd_segment;
