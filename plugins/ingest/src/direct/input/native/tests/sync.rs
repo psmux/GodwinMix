@@ -49,6 +49,27 @@ fn a_known_offset_between_sound_and_picture_is_kept_to_the_millisecond() {
     assert!(a >= v && i64::from(a) - i64::from(v) <= 360, "no drift over the clip: {v} against {a}");
 }
 
+/// `two` with each stream's continuity counter started where `one` left
+/// it, as a sender that restarts may: its first packet on each stream
+/// carries the counter of the last packet before the restart.
+fn counters_from(one: &[u8], mut two: Vec<u8>) -> Vec<u8> {
+    use gmx_udp::ts::{header, PACKET};
+    let mut last = std::collections::HashMap::new();
+    for p in one.chunks_exact(PACKET) {
+        if let Some(h) = header(p).filter(|h| h.has_payload && h.pid >= 0x100 && h.pid < 0x1FFF) {
+            last.insert(h.pid, h.cc);
+        }
+    }
+    let mut shift = std::collections::HashMap::new();
+    for p in two.chunks_exact_mut(PACKET) {
+        let Some(h) = header(p).filter(|h| h.has_payload) else { continue };
+        let Some(&end) = last.get(&h.pid) else { continue };
+        let by = *shift.entry(h.pid).or_insert(end.wrapping_sub(h.cc) & 0x0F);
+        p[3] = (p[3] & 0xF0) | (h.cc.wrapping_add(by) & 0x0F);
+    }
+    two
+}
+
 #[test]
 fn a_sender_that_restarts_on_a_new_clock_carries_on_with_sound_and_picture_in_step() {
     if !which("ffmpeg") {
@@ -56,6 +77,24 @@ fn a_sender_that_restarts_on_a_new_clock_carries_on_with_sound_and_picture_in_st
     }
     let one = offset_clip("native-clock-a.ts", "0.200", "1000");
     let two = offset_clip("native-clock-b.ts", "0.200", "3");
+    carries_on_in_step(one, two);
+}
+
+/// A restarted sender's counters start wherever they like, here on the
+/// very counter each stream had before, which looks like a packet sent
+/// twice. ffmpeg on macOS wrote clips that did this by chance, and the
+/// first PES of sound after the restart, 363 ms of it, was skipped.
+#[test]
+fn a_sender_that_restarts_on_the_same_counters_loses_none_of_its_first_sound() {
+    if !which("ffmpeg") {
+        return;
+    }
+    let one = offset_clip("native-clock-a.ts", "0.200", "1000");
+    let two = counters_from(&one, offset_clip("native-clock-b.ts", "0.200", "3"));
+    carries_on_in_step(one, two);
+}
+
+fn carries_on_in_step(one: Vec<u8>, two: Vec<u8>) {
     let want = truth(&two);
     let alone = feed::tags(&one, Carry::default());
     let tags = feed::tags(&[one, two].concat(), Carry::default());

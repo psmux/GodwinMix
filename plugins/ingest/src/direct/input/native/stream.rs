@@ -26,6 +26,9 @@ pub struct Es {
     asm: Assembly,
     /// The last continuity counter, 16 before the first.
     cc: u8,
+    /// The payload of the last packet, to tell a packet sent twice from a
+    /// different one that happens to carry the same counter.
+    last: Vec<u8>,
     /// The times of the PES being put together, read when it started.
     times: Times,
 }
@@ -36,7 +39,7 @@ type Times = (Option<Ns>, Option<Ns>, bool);
 
 impl Es {
     pub fn new(pid: u16, stream_type: u8, codec: Codec, track: u8) -> Es {
-        Es { pid, stream_type, codec, track, parser: codec.parser(), asm: Assembly::default(), cc: 16, times: (None, None, false) }
+        Es { pid, stream_type, codec, track, parser: codec.parser(), asm: Assembly::default(), cc: 16, last: Vec::new(), times: (None, None, false) }
     }
 
     /// The sender restarted: its counters start wherever they like.
@@ -50,7 +53,18 @@ impl Es {
         if !h.has_payload {
             return;
         }
-        match check(&mut self.cc, h) {
+        let payload = &p[h.payload_at..];
+        // A packet sent twice is the same bytes again, as the standard has it.
+        // The same counter on other bytes is a counter that started over,
+        // as a sender that restarts does: skipping it would drop the start
+        // of its first PES, a third of a second of sound.
+        let mut seen = check(&mut self.cc, h);
+        if matches!(seen, Check::Repeat) && self.last != payload {
+            seen = Check::Lost(15);
+        }
+        self.last.clear();
+        self.last.extend_from_slice(payload);
+        match seen {
             Check::Repeat => return,
             Check::Lost(missing) => {
                 n.cc_errors += 1;
@@ -65,7 +79,6 @@ impl Es {
             return;
         }
         let (track, kind) = (self.track, if self.codec.video() { TagKind::Video } else { TagKind::Audio });
-        let payload = &p[h.payload_at..];
         let fresh = if h.start { pes::header(payload).map(|head| times(&head, clock, no_pcr)) } else { None };
         let (parser, before) = (&mut self.parser, self.times);
         let mut units = Vec::new();
