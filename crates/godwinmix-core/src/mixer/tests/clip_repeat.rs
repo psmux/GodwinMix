@@ -35,6 +35,32 @@ fn write_clip(name: &str, secs: u32) -> Option<std::path::PathBuf> {
     done.filter(|m| m.type_() == gst::MessageType::Eos).map(|_| path)
 }
 
+/// A 640x360 H.264 MP4 with AAC sound, `secs` long, the kind of file of the
+/// report, or `None` where this GStreamer cannot write one.
+fn write_mp4(name: &str, secs: u32) -> Option<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join(format!("gmx-clip-repeat-mp4-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join("clip.mp4");
+    let desc = format!(
+        "videotestsrc num-buffers={} pattern=ball ! video/x-raw,width=640,height=360,framerate=30/1 ! \
+         x264enc speed-preset=ultrafast key-int-max=60 ! h264parse ! mp4mux name=m ! filesink location=\"{}\" \
+         audiotestsrc num-buffers={} samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! audioconvert ! \
+         avenc_aac ! aacparse ! m.",
+        secs * 30,
+        path.display().to_string().replace('\\', "/"),
+        secs * 48000 / 1024 + 1,
+    );
+    let pipeline = gst::parse::launch(&desc).ok()?;
+    pipeline.set_state(gst::State::Playing).ok()?;
+    let done = pipeline.bus()?.timed_pop_filtered(
+        gst::ClockTime::from_seconds(60),
+        &[gst::MessageType::Eos, gst::MessageType::Error],
+    );
+    let _ = pipeline.set_state(gst::State::Null);
+    done.filter(|m| m.type_() == gst::MessageType::Eos).map(|_| path)
+}
+
 /// Frames reaching a pad, and the longest wall clock stretch with none.
 #[derive(Default)]
 struct Arrivals {
@@ -73,15 +99,41 @@ struct Passes {
     restarted: bool,
 }
 
-async fn go_round(name: &str, secs: u32, passes: usize) -> Option<(Passes, Arc<Arrivals>)> {
+/// How the clip is played: in what file, and with the mosaic up or not.
+#[derive(Clone, Copy)]
+struct Setup {
+    mp4: bool,
+    mosaic: bool,
+}
+
+/// Programme frames, and the mosaic tile's when it is up.
+struct Seen {
+    programme: Arc<Arrivals>,
+    tile: Arc<Arrivals>,
+}
+
+async fn go_round(name: &str, secs: u32, passes: usize, setup: Setup) -> Option<(Passes, Seen)> {
     let _ = gst::init();
-    let Some(path) = write_clip(name, secs) else {
-        println!("skipping: could not write a test clip with jpegenc and avimux");
+    let written = if setup.mp4 { write_mp4(name, secs) } else { write_clip(name, secs) };
+    let Some(path) = written else {
+        println!("skipping: could not write the test clip");
         return None;
     };
-    let cfg = programme_config(crate::config::Accel::Software);
+    let mut cfg = programme_config(crate::config::Accel::Software);
+    if setup.mosaic {
+        cfg.multiview.enabled = true;
+        cfg.multiview.width = 320;
+        cfg.multiview.height = 180;
+        cfg.multiview.fps = 15;
+        cfg.multiview.linger_secs = 0;
+    }
     let (mut mix, _handle, mut cmds, mut bus) = Mixer::build(cfg).expect("mixer builds");
     mix.start().expect("the programme starts");
+    if setup.mosaic {
+        let shape = crate::multiview::MultiviewShape { fps: 15, width: 320, height: 180 };
+        mix.multiview_demand_inline(DemandAt { demand: Demand::Build(shape), generation: mix.mv.generation() })
+            .expect("a subscriber builds the mosaic");
+    }
     let uri = crate::input::file_uri(&path);
     let src: SourceConfig =
         toml::from_str(&format!("id = \"clip\"\nuri = \"{uri}\"\nparams = {{ at_end = \"repeat\" }}\n")).unwrap();
@@ -96,6 +148,7 @@ async fn go_round(name: &str, secs: u32, passes: usize) -> Option<(Passes, Arc<A
     });
     assert!(watched > 0, "the clip is drawn on no compositor pad");
 
+    let tile = Arc::new(Arrivals::default());
     let mut events = mix.events.subscribe();
     let mut run = Passes { per_pass: vec![], lengths_ms: vec![], ended: 0, left_live: vec![], restarted: false };
     let mut live = false;
@@ -127,7 +180,13 @@ async fn go_round(name: &str, secs: u32, passes: usize) -> Option<(Passes, Arc<A
                     }
                     // Measured from the first end on: the first pass carries
                     // the start up.
-                    None => arrivals.reset(),
+                    None => {
+                        arrivals.reset();
+                        let slot = mix.sources.iter().find(|s| s.input.id == id).unwrap();
+                        if let Some(aligner) = &slot.aligner {
+                            aligner.tiles.each(|pad| tile.watch(pad));
+                        }
+                    }
                 }
             }
         }
@@ -139,13 +198,16 @@ async fn go_round(name: &str, secs: u32, passes: usize) -> Option<(Passes, Arc<A
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     mix.shutdown();
-    Some((run, arrivals))
+    Some((run, Seen { programme: arrivals, tile }))
 }
 
-fn check(secs: u32, passes: usize, run: &Passes, arrivals: &Arrivals) {
-    let longest = arrivals.longest_ms.load(Ordering::Relaxed);
+fn check(secs: u32, fps: u64, passes: usize, mosaic: bool, run: &Passes, seen: &Seen) {
+    let longest = seen.programme.longest_ms.load(Ordering::Relaxed);
+    let tile = seen.tile.longest_ms.load(Ordering::Relaxed);
+    let tile_frames = seen.tile.frames.load(Ordering::Relaxed);
     println!(
-        "{secs} s clip: {} ends, frames per pass {:?}, pass lengths {:?} ms, longest gap {longest} ms",
+        "{secs} s clip: {} ends, frames per pass {:?}, pass lengths {:?} ms, longest gap {longest} ms, \
+         tile {tile_frames} frames with longest gap {tile} ms",
         run.ended, run.per_pass, run.lengths_ms
     );
     assert!(
@@ -156,7 +218,7 @@ fn check(secs: u32, passes: usize, run: &Passes, arrivals: &Arrivals) {
         run.per_pass,
         run.lengths_ms
     );
-    let want = (secs as u64 * 25) * 9 / 10;
+    let want = (secs as u64 * fps) * 9 / 10;
     for (n, frames) in run.per_pass.iter().enumerate() {
         assert!(*frames >= want, "pass {} put {frames} frames on programme, not {want}: {:?}", n + 2, run.per_pass);
     }
@@ -169,18 +231,38 @@ fn check(secs: u32, passes: usize, run: &Passes, arrivals: &Arrivals) {
         );
     }
     assert!(longest < 1000, "the programme went {longest} ms with no frame of the clip while it repeated");
+    if mosaic {
+        assert!(tile_frames > secs as u64 * passes as u64 * 10, "the mosaic tile got {tile_frames} frames");
+        assert!(tile < 1000, "the mosaic tile went {tile} ms with no frame of the clip while it repeated");
+    }
     assert!(run.left_live.is_empty(), "the clip left live while it repeated: {:?}", run.left_live);
     assert!(!run.restarted, "the clip was restarted rather than seeked");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_six_second_clip_set_to_repeat_plays_every_pass() {
-    let Some((run, arrivals)) = go_round("six", 6, 4).await else { return };
-    check(6, 4, &run, &arrivals);
+    let setup = Setup { mp4: false, mosaic: false };
+    let Some((run, seen)) = go_round("six", 6, 4, setup).await else { return };
+    check(6, 25, 4, false, &run, &seen);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_fifteen_second_clip_set_to_repeat_plays_every_pass() {
-    let Some((run, arrivals)) = go_round("fifteen", 15, 4).await else { return };
-    check(15, 4, &run, &arrivals);
+async fn a_six_second_clip_set_to_repeat_with_the_mosaic_up_plays_every_pass() {
+    let setup = Setup { mp4: false, mosaic: true };
+    let Some((run, seen)) = go_round("six-mosaic", 6, 4, setup).await else { return };
+    check(6, 25, 4, true, &run, &seen);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_six_second_mp4_set_to_repeat_with_the_mosaic_up_plays_every_pass() {
+    let setup = Setup { mp4: true, mosaic: true };
+    let Some((run, seen)) = go_round("six-mp4", 6, 4, setup).await else { return };
+    check(6, 30, 4, true, &run, &seen);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fifteen_second_mp4_set_to_repeat_with_the_mosaic_up_plays_every_pass() {
+    let setup = Setup { mp4: true, mosaic: true };
+    let Some((run, seen)) = go_round("fifteen-mp4", 15, 4, setup).await else { return };
+    check(15, 30, 4, true, &run, &seen);
 }
