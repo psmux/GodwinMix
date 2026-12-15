@@ -64,6 +64,10 @@ pub(super) struct Mosaic {
     /// Tests that drive a mixer with no loop run the job right here.
     #[cfg(test)]
     pub(super) inline: bool,
+    /// Tests: this many builds from now fail as a real one can (a source's
+    /// thumbnail end refused, an element that would not start).
+    #[cfg(test)]
+    pub(super) fail_builds: u32,
 }
 
 /// A source's tile, as planned on the loop.
@@ -84,6 +88,8 @@ struct Plan {
     bus_tx: tokio::sync::mpsc::Sender<BusEvent>,
     tiles: Vec<TilePlan>,
     preview: Option<PreviewShape>,
+    #[cfg(test)]
+    fail: bool,
 }
 
 /// A mosaic on its way out, with the sources whose thumbnail ends feed it.
@@ -168,6 +174,15 @@ impl Mixer {
         if old.is_none() && plan.is_none() {
             return Ok(());
         }
+        #[cfg(test)]
+        let plan = match plan {
+            Some(mut p) if self.mosaic.fail_builds > 0 => {
+                self.mosaic.fail_builds -= 1;
+                p.fail = true;
+                Some(p)
+            }
+            p => p,
+        };
         self.mosaic.out = Some(shape);
         self.mosaic.asked_at = self.mv.generation();
         #[cfg(test)]
@@ -238,6 +253,8 @@ impl Mixer {
             bus_tx: self.bus_tx.clone(),
             tiles,
             preview: self.mv.preview_wanted(&self.canvas),
+            #[cfg(test)]
+            fail: false,
         }
     }
 
@@ -334,6 +351,10 @@ impl Mixer {
 /// Build and start the mosaic. Slow, and meant for a worker thread. A
 /// mosaic that fails half way gives back the thumbnail ends it took.
 fn build(plan: Plan) -> Result<Built> {
+    #[cfg(test)]
+    if plan.fail {
+        anyhow::bail!("a mosaic build broken for a test");
+    }
     let mut mv = Multiview::build(&plan.handle, plan.shape, &plan.program_video).context("building multiview")?;
     let mut tiles = Vec::with_capacity(plan.tiles.len());
     match assemble(&plan, &mut mv, &mut tiles) {

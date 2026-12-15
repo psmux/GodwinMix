@@ -1772,6 +1772,37 @@ mod tests {
         drop(steady);
     }
 
+    /// A client asking for "whatever is configured" asks for the configured
+    /// size and rate, and those count in the highest like any other ask.
+    /// They used to count as zero, so beside a client asking for a smaller
+    /// width or a slower rate the default asker got the smaller one.
+    #[tokio::test(start_paused = true)]
+    async fn the_configured_ask_wins_over_a_smaller_one() {
+        let h = handle();
+        let configured = default_shape(&h);
+        let small = h.subscribe(MultiviewRequest { fps: 2, width: 320 });
+        let page = h.subscribe(MultiviewRequest::configured());
+        assert_eq!(h.wanted(), Some(configured), "the configured ask lost to a smaller one");
+        drop(page);
+        let only_small = h.wanted().unwrap();
+        assert_eq!((only_small.width, only_small.fps), (320, 2), "the smaller ask on its own is not served");
+        drop(small);
+
+        // The same rule for the preview: a configured ask is half the
+        // configured width and the configured rate.
+        init();
+        let canvas = CanvasCaps::new(&Default::default());
+        let small = h.subscribe_preview(PreviewRequest { fps: 2, width: 240, full: false });
+        let page = h.subscribe_preview(PreviewRequest::default());
+        let shape = h.preview_wanted(&canvas).unwrap();
+        assert_eq!(
+            (shape.width, shape.fps),
+            (h.shared.cfg.width / 2, h.shared.cfg.fps),
+            "the configured preview ask lost to a smaller one"
+        );
+        drop((small, page));
+    }
+
     /// With the switch off nothing is ever asked for, whoever subscribes.
     #[tokio::test(start_paused = true)]
     async fn a_disabled_multiview_asks_for_nothing() {

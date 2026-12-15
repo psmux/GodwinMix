@@ -6144,6 +6144,7 @@ mod tests {
     mod rtsp_live;
     mod filter_waits;
     mod mosaic_off_loop;
+    mod mosaic_asks;
     mod mosaic_resize;
     mod preview_churn;
     mod preview_rate;

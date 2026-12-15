@@ -18,7 +18,7 @@ use crate::multiview::{MultiviewHandle, MultiviewRequest, MultiviewSubscription}
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
-fn two_sources() -> crate::config::Config {
+pub(super) fn two_sources() -> crate::config::Config {
     let mut cfg = programme_config(crate::config::Accel::Software);
     cfg.multiview.enabled = true;
     cfg.multiview.width = 640;
@@ -30,7 +30,7 @@ fn two_sources() -> crate::config::Config {
 }
 
 /// The next frame, skipping a lag, or `None` after `within`.
-async fn frame_within(sub: &mut MultiviewSubscription, within: Duration) -> Option<Arc<[u8]>> {
+pub(super) async fn frame_within(sub: &mut MultiviewSubscription, within: Duration) -> Option<Arc<[u8]>> {
     let deadline = tokio::time::Instant::now() + within;
     loop {
         match tokio::time::timeout_at(deadline, sub.recv()).await {
@@ -42,7 +42,7 @@ async fn frame_within(sub: &mut MultiviewSubscription, within: Duration) -> Opti
 }
 
 /// A frame `width` wide, or `None` after `within`.
-async fn frame_at(sub: &mut MultiviewSubscription, width: u32, within: Duration) -> Option<Arc<[u8]>> {
+pub(super) async fn frame_at(sub: &mut MultiviewSubscription, width: u32, within: Duration) -> Option<Arc<[u8]>> {
     let deadline = tokio::time::Instant::now() + within;
     while let Some(frame) = frame_within(sub, deadline.saturating_duration_since(tokio::time::Instant::now())).await {
         if crate::snapshot::decode_jpeg(&frame).is_ok_and(|img| img.width() == width) {
