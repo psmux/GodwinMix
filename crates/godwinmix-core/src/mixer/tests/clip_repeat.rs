@@ -116,6 +116,10 @@ struct Seen {
 async fn go_round(name: &str, secs: u32, passes: usize, setup: Setup) -> Option<(Passes, Seen)> {
     let _ = gst::init();
     let written = if setup.mp4 { write_mp4(name, secs) } else { write_clip(name, secs) };
+    // The decoders a running core opens a file with: the catalogue's, ahead of
+    // gst-libav's (`probe::apply_decoder_ranks` does this at start). For H.264
+    // that is openh264 where it is installed.
+    crate::catalogue::libav::prefer_over_libav(&crate::catalogue::global());
     let Some(path) = written else {
         println!("skipping: could not write the test clip");
         return None;
