@@ -1,6 +1,8 @@
 //! Exploratory: queue levels in the programme pipeline across a seek.
 
 use super::*;
+use crate::multiview::{MultiviewRequest, PreviewRequest};
+use parking_lot::Mutex as PMutex;
 
 pub(super) fn write_h264(name: &str, secs: u32) -> Option<std::path::PathBuf> {
     let dir = std::env::temp_dir().join(format!("gmx-seek-{name}-{}", std::process::id()));
@@ -36,25 +38,37 @@ fn queues(pipeline: &gst::Pipeline) -> Vec<gst::Element> {
         .collect()
 }
 
-/// Frames reaching the compositor from a slot, counted when their position in
-/// the clip is before `before_ms`, once `armed` is set.
-fn count_old(vmix: &gst::Element, before_ms: u64, armed: Arc<std::sync::atomic::AtomicBool>) -> Arc<std::sync::atomic::AtomicU64> {
-    let old = Arc::new(std::sync::atomic::AtomicU64::new(0));
+/// What reaches the compositor from the slots once `armed` is set: frames
+/// whose position in the clip is before `before_ms`, and when the first frame
+/// at or past it came, in milliseconds after `armed` was set.
+struct Drawn {
+    old: Arc<std::sync::atomic::AtomicU64>,
+    first_new_ms: Arc<std::sync::atomic::AtomicU64>,
+}
+
+fn watch_slots(vmix: &gst::Element, before_ms: u64, armed: Arc<PMutex<Option<Instant>>>) -> Drawn {
+    let drawn = Drawn {
+        old: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        first_new_ms: Arc::new(std::sync::atomic::AtomicU64::new(u64::MAX)),
+    };
     for pad in vmix.sink_pads() {
         let Some(peer) = pad.peer() else { continue };
         if !peer.parent_element().is_some_and(|e| e.name().starts_with("slot-flip")) {
             continue;
         }
-        let (old, armed) = (old.clone(), armed.clone());
+        let (old, first, armed) = (drawn.old.clone(), drawn.first_new_ms.clone(), armed.clone());
         peer.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
             let Some(gst::PadProbeData::Buffer(b)) = &info.data else { return gst::PadProbeReturn::Ok };
-            if armed.load(Ordering::SeqCst) && b.pts().is_some_and(|p| p.mseconds() < before_ms) {
+            let (Some(since), Some(pts)) = (*armed.lock(), b.pts()) else { return gst::PadProbeReturn::Ok };
+            if pts.mseconds() < before_ms {
                 old.fetch_add(1, Ordering::SeqCst);
+            } else {
+                first.fetch_min(since.elapsed().as_millis() as u64, Ordering::SeqCst);
             }
             gst::PadProbeReturn::Ok
         });
     }
-    old
+    drawn
 }
 
 /// A seek on a clip that is on air, as a user on a Windows laptop did it: the
@@ -86,14 +100,14 @@ async fn a_seek_leaves_nothing_of_the_old_position_below_the_branch() {
     let id: SourceId = "clip".into();
     mix.take(Some(id.clone()), None).unwrap();
     let vmix = by_name(&mix.program, "vmix").expect("vmix");
-    let armed = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let old = count_old(&vmix, 5500, armed.clone());
+    let armed = Arc::new(PMutex::new(None));
+    let drawn = watch_slots(&vmix, 5500, armed.clone());
     let mut tick = Instant::now();
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(3) {
         pump(&mut mix, &mut cmds, &mut bus, &mut tick).await;
     }
-    armed.store(true, Ordering::SeqCst);
+    *armed.lock() = Some(Instant::now());
     let moved = mix.seek(&id, 6000);
     let mut held = Vec::new();
     let after = Instant::now();
@@ -111,17 +125,20 @@ async fn a_seek_leaves_nothing_of_the_old_position_below_the_branch() {
             }
         }
     }
-    let old = old.load(Ordering::SeqCst);
+    let old = drawn.old.load(Ordering::SeqCst);
+    let first_new = drawn.first_new_ms.load(Ordering::SeqCst);
     mix.shutdown();
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
     assert!(matches!(moved, SeekOutcome::Moved(_)), "the seek did not move the clip: {moved:?}");
     assert!(held.is_empty(), "a slot queue filled by its backstop after the seek: {:?}", &held[..held.len().min(3)]);
     // One frame may be on its way into the compositor when the seek lands.
     assert!(old <= 2, "{old} frames of the old position reached the compositor after the seek");
+    // On 0.3.37 the new position waited behind the old one: about a second
+    // here, and on a Windows laptop decoding 1080p the programme stayed on the
+    // old position for up to five seconds while Preview had moved.
+    assert!(first_new < 400, "the new position first reached the compositor {first_new} ms after the seek");
 }
 
-use crate::multiview::{MultiviewRequest, PreviewRequest};
-use parking_lot::Mutex as PMutex;
 
 /// The latest (running time less presentation time) of frames leaving `pad`,
 /// plus `extra`'s pad offset: where on the shared clock a clip frame is due.
