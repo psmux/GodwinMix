@@ -13,7 +13,10 @@
 #   GAP_MS      how long to wait between arming the scene and the take; 0
 #   CHROME      a Chrome or chrome-headless-shell; found on the PATH or in
 #               the Playwright cache otherwise
-#   GMX_TAKE_PORT and GMX_TAKE_DEBUG_PORT pin the two ports.
+#   GMX_TAKE_PRESET=1 starts the core with the clip in its config, and
+#   GMX_TAKE_SEEK=MS seeks it there after the take and watches it land.
+#   GMX_TAKE_PORT and GMX_TAKE_DEBUG_PORT pin the two ports; GMX_TAKE_LOG
+#   names a file to keep the core's log in.
 #
 # Needs: curl, node 22 or later, ffmpeg with libx264, and Chrome.
 set -euo pipefail
@@ -37,6 +40,8 @@ pids=()
 cleanup() {
     for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done
     wait 2>/dev/null || true
+    # GMX_TAKE_LOG keeps the core's log for reading afterwards.
+    [ -n "${GMX_TAKE_LOG:-}" ] && cp "$WORK/core.log" "$GMX_TAKE_LOG"
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -56,12 +61,20 @@ if [ -z "$URI" ]; then
         || { echo "could not make a test clip (needs ffmpeg with libx264); pass a media file" >&2; exit 2; }
 fi
 
+# A Windows core reads a Windows path.
+[ -f "$URI" ] && command -v cygpath >/dev/null && URI="$(cygpath -m "$URI")"
+CONFIG="$WORK/godwinmix.toml"
+command -v cygpath >/dev/null && CONFIG="$(cygpath -m "$CONFIG")"
 cat >"$WORK/godwinmix.toml" <<TOML
 [control]
 bind = "127.0.0.1:$PORT"
 token = "$TOKEN"
 TOML
-(cd "$WORK" && exec "$BIN" --config "$WORK/godwinmix.toml") >"$WORK/core.log" 2>&1 &
+# GMX_TAKE_PRESET=1 starts the core with the clip already in its config.
+if [ -n "${GMX_TAKE_PRESET:-}" ]; then
+    printf '\n[[sources]]\nid = "take"\nuri = "%s"\n' "$URI" >>"$WORK/godwinmix.toml"
+fi
+(cd "$WORK" && exec "$BIN" --config "$CONFIG") >"$WORK/core.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 60); do
     curl -fsS -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/api/v1/core/info" >/dev/null 2>&1 && break
@@ -77,6 +90,4 @@ fi
 "$CHROME" --headless --no-sandbox --mute-audio --no-first-run --no-proxy-server \
     --remote-debugging-port="$DEBUG_PORT" about:blank >"$WORK/chrome.log" 2>&1 &
 pids+=($!)
-# A Windows core reads a Windows path.
-[ -f "$URI" ] && command -v cygpath >/dev/null && URI="$(cygpath -m "$URI")"
 node "$REPO/dev/take-settle.mjs" "$DEBUG_PORT" "http://127.0.0.1:$PORT" "$TOKEN" "$URI" "$GAP"

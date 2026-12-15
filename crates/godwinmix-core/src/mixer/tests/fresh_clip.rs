@@ -72,6 +72,21 @@ fn watch_lateness(program: &gst::Pipeline, queue: &gst::Element, pads: Arc<crate
     seen
 }
 
+/// How long the first picture is held back from the clip's segment.
+const HOLD: Duration = Duration::from_millis(800);
+
+/// Hold the first buffer into `tee` for `hold`, on its streaming thread.
+fn hold_first_frame(source: &gst::Pipeline, tee: &str, hold: Duration) {
+    let tee = source.by_name(tee).expect("the source's video tee");
+    let held = std::sync::atomic::AtomicBool::new(false);
+    tee.static_pad("sink").unwrap().add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+        if !held.swap(true, Ordering::Relaxed) {
+            std::thread::sleep(hold);
+        }
+        gst::PadProbeReturn::Ok
+    });
+}
+
 /// The mixer loop by hand, ticks included, for `secs`.
 async fn run(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mpsc::Receiver<BusEvent>, secs: f64) {
     let until = Instant::now() + Duration::from_secs_f64(secs);
@@ -91,9 +106,10 @@ async fn run(mix: &mut Mixer, cmds: &mut mpsc::Receiver<Command>, bus: &mut mpsc
     }
 }
 
-/// Added to a programme that has been up a while and taken at once, the clip's
-/// first frames reach the compositor before they are due, the first of them
-/// being the clip's own first frame.
+/// Added to a programme that has been up a while and taken at once, with its
+/// first picture coming most of a second after its segment, the clip's first
+/// frames reach the compositor before they are due, the first of them being
+/// the clip's own first frame.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clip_taken_as_it_is_added_is_on_time_from_its_first_frame() {
     let _ = gst::init();
@@ -101,9 +117,11 @@ async fn a_clip_taken_as_it_is_added_is_on_time_from_its_first_frame() {
         println!("skipping: could not write a test clip");
         return;
     };
-    let mut cfg = programme_config(crate::config::Accel::Software);
-    cfg.canvas.width = 1280;
-    cfg.canvas.height = 720;
+    // The canvas and the graphics of a default install: the first frame's
+    // decode and upload are what make it late.
+    let mut cfg = programme_config(crate::config::Accel::Auto);
+    cfg.canvas.width = 1920;
+    cfg.canvas.height = 1080;
     let (mut mix, _handle, mut cmds, mut bus) = Mixer::build(cfg).expect("mixer builds");
     mix.start().expect("the programme starts");
     // A programme some way into its timeline, as any real one is.
@@ -115,6 +133,11 @@ async fn a_clip_taken_as_it_is_added_is_on_time_from_its_first_frame() {
     let id: SourceId = "clip".into();
     mix.take(Some(id.clone()), None).unwrap();
     let slot = mix.sources.iter().find(|s| s.input.id == id).unwrap();
+    // The first picture comes a while after the clip's segment, as it does in
+    // the app: a hardware decoder opening, a 1080p frame uploaded, the mosaic
+    // giving the new source its tile. Here it is held for HOLD, so the test
+    // does not depend on how fast this machine is.
+    hold_first_frame(&slot.input.pipeline, "clip-vtee", HOLD);
     let seen = watch_lateness(&mix.program, &slot.branch.vq, slot.branch.pads.clone());
     run(&mut mix, &mut cmds, &mut bus, 6.0).await;
     mix.shutdown();
@@ -133,4 +156,74 @@ async fn a_clip_taken_as_it_is_added_is_on_time_from_its_first_frame() {
         "of the clip's first 30 frames the latest reached the compositor {worst} ms after it was due: {:?}",
         &late[..30]
     );
+}
+
+/// Every queue in `bin` and its children with its fill, for a failure message.
+fn queue_levels(bin: &gst::Bin, out: &mut String) {
+    for el in bin.children() {
+        let factory = el.factory().map(|f| f.name().to_string()).unwrap_or_default();
+        if factory == "queue" || factory == "queue2" {
+            out.push_str(&format!(
+                "  {} {} buffers {} ms\n",
+                el.name(),
+                el.property::<u32>("current-level-buffers"),
+                el.property::<u64>("current-level-time") / 1_000_000
+            ));
+        }
+        if factory == "multiqueue" {
+            for pad in el.src_pads() {
+                out.push_str(&format!("  {}.{} last flow {:?}\n", el.name(), pad.name(), pad.last_flow_result()));
+            }
+        }
+        if let Some(child) = el.downcast_ref::<gst::Bin>() {
+            queue_levels(child, out);
+        }
+    }
+}
+
+/// The second half of the report: the same clip, with the mosaic and the
+/// Studio preview being watched as the page watches them, was judged stalled
+/// about three seconds after the take though its picture never stopped.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clip_taken_as_it_is_added_is_never_judged_stalled() {
+    let _ = gst::init();
+    let Some(path) = write_mp4().or_else(|| super::clip_end::write_clip("fresh-stall")) else {
+        println!("skipping: could not write a test clip");
+        return;
+    };
+    // The canvas and the graphics of a default install: the first frame's
+    // decode and upload are what make it late.
+    let mut cfg = programme_config(crate::config::Accel::Auto);
+    cfg.canvas.width = 1920;
+    cfg.canvas.height = 1080;
+    cfg.multiview = crate::config::MultiviewConfig { width: 640, height: 360, fps: 25, linger_secs: 0, ..Default::default() };
+    let (mut mix, _handle, mut cmds, mut bus) = Mixer::build(cfg).expect("mixer builds");
+    mix.start().expect("the programme starts");
+    let mv = mix.multiview_handle();
+    let _mosaic = mv.subscribe(crate::multiview::MultiviewRequest { fps: 25, width: 640 });
+    let _preview = mv.subscribe_preview(crate::multiview::PreviewRequest { fps: 25, width: 640, full: false });
+    run(&mut mix, &mut cmds, &mut bus, 2.0).await;
+
+    let uri = crate::input::file_uri(&path);
+    let src: SourceConfig = toml::from_str(&format!("id = \"clip\"\nuri = \"{uri}\"\n")).unwrap();
+    mix.add_source(&src, None).expect("the clip is added");
+    let id: SourceId = "clip".into();
+    mix.take(Some(id.clone()), None).unwrap();
+    let mut stalled = None;
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until && stalled.is_none() {
+        run(&mut mix, &mut cmds, &mut bus, 0.1).await;
+        let slot = mix.sources.iter().find(|s| s.input.id == id).unwrap();
+        if slot.input.observed_state() == SourceState::Stalled {
+            let mut levels = String::new();
+            queue_levels(slot.input.pipeline.upcast_ref(), &mut levels);
+            queue_levels(mix.program.upcast_ref(), &mut levels);
+            stalled = Some(levels);
+        }
+    }
+    mix.shutdown();
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    if let Some(levels) = stalled {
+        panic!("a clip that was playing was judged stalled; its queues:\n{levels}");
+    }
 }

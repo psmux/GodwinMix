@@ -107,13 +107,25 @@ for (let i = 0; i < 300; i++) {
   await sleep(200);
 }
 
-const src = await api("/api/v1/sources", { uri, id: "take" });
+// GMX_TAKE_PRESET: the core was started with the clip in its config, as an
+// app start with a saved show is, so it is not added here.
+const src = process.env.GMX_TAKE_PRESET ? { id: "take" } : await api("/api/v1/sources", { uri, id: "take" });
 const scene = await api("/api/v1/scenes/create_from", { sources: [src.id], name: "Take" });
 await api("/api/v1/scenes/preview/set", { scene: scene.id });
 await sleep(GAP_MS);
 const tookAt = await pageNow();
 await api("/api/v1/program/take", { scene: scene.id });
 await sleep(WATCH_MS);
+// GMX_TAKE_SEEK: then seek the clip to that many milliseconds and watch both
+// monitors land there. On 0.3.36, after an app start, Preview stayed black
+// for about 12 s after the first seek.
+const SEEK_MS = process.env.GMX_TAKE_SEEK ? Number(process.env.GMX_TAKE_SEEK) : null;
+let seekAt = null;
+if (SEEK_MS !== null) {
+  seekAt = await pageNow();
+  await api(`/api/sources/${src.id}/seek`, { position_ms: SEEK_MS });
+  await sleep(WATCH_MS);
+}
 const got = JSON.parse((await cdp("Runtime.evaluate", { expression: "JSON.stringify(window.__take)", returnByValue: true })).result.result.value);
 
 // Walk each monitor's samples from the take: when the clip first shows, the
@@ -122,7 +134,16 @@ const got = JSON.parse((await cdp("Runtime.evaluate", { expression: "JSON.string
 const failed = [];
 const check = (what, ok, detail) => { console.log(`  ${what}: ${ok ? "ok" : "FAIL"} (${detail})`); if (!ok) failed.push(what); };
 for (const name of ["programme", "preview"]) {
-  const mine = got.samples.filter(([t, n]) => n === name && t >= tookAt).map(([t, , f]) => [t - tookAt, f]);
+  if (seekAt !== null) {
+    // Lands on the seek's frame or after it, within MAX_DARK_MS, and stays lit.
+    const after = got.samples.filter(([t, n]) => n === name && t >= seekAt).map(([t, , f]) => [t - seekAt, f]);
+    const landed = after.find(([, f]) => f >= (SEEK_MS * FPS) / 1000 - FPS);
+    const dark = after.filter(([t, f]) => f < 0 && landed && t > landed[0]).length;
+    check(`${name} shows the clip after the seek`, landed && landed[0] <= MAX_DARK_MS,
+      landed ? `frame ${landed[1]} at ${landed[0]} ms` : "never");
+    check(`${name} stays lit after the seek`, dark <= 3, `${dark} dark samples after it landed`);
+  }
+  const mine = got.samples.filter(([t, n]) => n === name && t >= tookAt && (seekAt === null || t < seekAt)).map(([t, , f]) => [t - tookAt, f]);
   const lit = mine.filter(([, f]) => f >= 0);
   const first = lit[0];
   console.log(`${name}: ${mine.length} samples, first clip frame ${first ? `${first[1]} at ${first[0]} ms` : "never"}`);
