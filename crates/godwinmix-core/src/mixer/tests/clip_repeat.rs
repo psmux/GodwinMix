@@ -120,6 +120,14 @@ async fn go_round(name: &str, secs: u32, passes: usize, setup: Setup) -> Option<
     // gst-libav's (`probe::apply_decoder_ranks` does this at start). For H.264
     // that is openh264 where it is installed.
     crate::catalogue::libav::prefer_over_libav(&crate::catalogue::global());
+    // And the decoder the probe chose, raised above the rest as
+    // `probe::apply_decoder_ranks` raises it: on a machine without hardware
+    // decode that is openh264, the decoder of the report.
+    if setup.mp4 {
+        if let Some(f) = gst::ElementFactory::find("openh264dec") {
+            f.set_rank(gst::Rank::PRIMARY + 256);
+        }
+    }
     let Some(path) = written else {
         println!("skipping: could not write the test clip");
         return None;
