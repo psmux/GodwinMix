@@ -69,6 +69,8 @@ async fn accept_loop(listener: TcpListener, acceptor: TlsAcceptor, tx: mpsc::Sen
         if tx.is_closed() {
             return;
         }
+        // Nagle off, for the reason crate::tls::serve gives.
+        let _ = stream.set_nodelay(true);
         let (acceptor, tx) = (acceptor.clone(), tx.clone());
         tokio::spawn(async move {
             match classify(stream, &acceptor).await {

@@ -62,11 +62,14 @@ pub fn info() -> Option<TlsInfo> {
 /// Serve `app` on `listener`, plain HTTP alone or, with `tls`, HTTP and HTTPS
 /// on the same port. Peer addresses reach handlers as `ConnectInfo` either way.
 pub async fn serve(listener: tokio::net::TcpListener, app: axum::Router, tls: Option<TlsAcceptor>) -> std::io::Result<()> {
+    use axum::serve::ListenerExt;
     let app = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
     match tls {
-        None => axum::serve(listener, app).await,
+        // Nagle off. axum leaves it on, and an answer the core writes in
+        // more than one piece then waits for the browser's delayed ACK: every
+        // reply on /rpc came 40 ms late, a drag's echo included.
+        None => axum::serve(listener.tap_io(|tcp| { let _ = tcp.set_nodelay(true); }), app).await,
         Some(acceptor) => {
-            use axum::serve::ListenerExt;
             // `tap_io` does nothing to the stream. It is there because axum
             // passes the peer address on as connect info for its own
             // TcpListener, and for any listener only once wrapped like this.
