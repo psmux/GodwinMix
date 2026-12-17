@@ -79,3 +79,12 @@ gmx-shell.has-workspace {
 .source-chooser-preview { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
 .source-chooser-preview canvas { width: 100%; aspect-ratio: 16 / 9; background: #000; object-fit: contain; }
 @media (max-width: 650px) { .source-chooser { grid-template-columns: minmax(0, 1fr); } }
+/* A grip on every title and tab, a maximised panel, full screen, a panel's own window. */
+.dock-handle::before, .dock-tab::before { content: "⠿"; opacity: .45; margin-right: 5px; }
+.dock-tab { cursor: grab; touch-action: none; }
+.dock-title button[aria-pressed="true"] { color: var(--accent); }
+.dock-maxed > :is(.dock-frame:not(.dock-max), .dock-splitter) { display: none; }
+.dock-full .dock-max { position: fixed; z-index: 35; left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; border-radius: 0; }
+gmx-shell.dock-solo { grid-template: "workspace" minmax(0, 1fr) / minmax(0, 1fr); height: 100vh; }
+.dock-solo > :not(.dock-workspace, .slot-modal) { display: none !important; }
+.dock-solo .dock-workspace { margin: 0; }

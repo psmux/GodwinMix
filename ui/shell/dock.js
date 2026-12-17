@@ -8,20 +8,29 @@ import { phoneOwns, watchWidth } from './phone-mode.js';
 import { lazyAction } from './lazy-action.js';
 const workspaceMenu = lazyAction(() => import('./dock-menu.js').then(m => m.workspaceMenu), 'Open workspace controls');
 const panelMenu = lazyAction(() => import('./dock-menu.js').then(m => m.panelMenu), 'Open panel controls');
+// Maximise, full screen, pop out and the keyboard moves, fetched on first use.
+export const view = (name, ...args) => import('./dock-view.js').then(m => m[name](...args));
 
 export class Workspace {
   constructor(host, client, layout) {
     this.client = client;
     this.layout = layout;
-    this.state = model.load(layout);
+    // `?panel=<id>`: this page is one panel's own window, and saves nothing.
+    this.solo = new URLSearchParams(location.search).get('panel');
+    this.state = this.solo ? { tree: model.leaf([this.solo]), hidden: [], popped: [] } : model.load(layout);
     this.frames = new Map();
     this.splits = new Map();
     this.root = el('section.dock-workspace', { 'aria-label': 'Broadcast workspace' });
     this.toolbar = el('nav.dock-toolbar', { 'aria-label': 'Workspace controls' }, [
       el('span', { text: 'WORKSPACE' }),
       el('button.btn.sm', { text: 'Panels and layout', onclick: () => workspaceMenu(this) }),
-      el('span.dock-hint', { text: 'Drag a panel title to split or group. Use its menu for keyboard controls.' }),
+      el('span.dock-hint', { text: 'Drag a title or tab to move a panel. Double click it to maximise. Its menu has the rest.' }),
     ]);
+    if (this.solo) { host.classList.add('dock-solo'); view('solo', this); }
+    else if (this.state.popped.length) view('watch', this);
+    addEventListener('keydown', e => {
+      if (e.key === 'Escape' && (this.state.max || this.full) && !e.defaultPrevented && !e.target.closest?.('input,textarea,select,dialog,[role=dialog],[contenteditable]')) view('leave', this);
+    });
     host.append(this.toolbar, this.root);
     this.observer = new ResizeObserver(() => this.schedule());
     this.observer.observe(this.root);
@@ -30,7 +39,7 @@ export class Workspace {
     watchWidth(this);
   }
   sync() {
-    model.adopt(this.state, registry.list());
+    if (!this.solo) model.adopt(this.state, registry.list());
     this.render();
   }
   schedule() {
@@ -65,19 +74,21 @@ export class Workspace {
         frame.element.hidden = false;
         try { frame.made.node.setWorkspaceActive(true); } catch (error) { console.error('Panel activation failed', id, error); }
       }
-      frame.tabs.replaceChildren(...group.tabs.map(tab => el('button.dock-tab', {
+      frame.max.ariaPressed = String(this.state.max === id);
+      frame.tabs.replaceChildren(...group.tabs.map(tab => gestures(this, el('button.dock-tab', {
         text: registry.get(tab)?.title || tab, role: 'tab', 'aria-selected': String(tab === id), tabindex: tab === id ? 0 : -1,
-        onclick: () => this.activate(group, tab),
+        title: 'Drag to move, double click to maximise', onclick: () => this.activate(group, tab), ondblclick: () => view('toggleMax', this, tab),
         onkeydown: e => {
           const delta = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
           if (!delta) return;
           e.preventDefault();
           this.activate(group, group.tabs[(group.tabs.indexOf(tab) + delta + group.tabs.length) % group.tabs.length]);
         },
-      })));
+      }), tab)));
     }
+    if (this.state.max && !active.has(this.state.max)) this.state.max = null;
     this.position();
-    model.save(this.state);
+    if (!this.solo) model.save(this.state);
   }
   activate(group, id) {
     if (this.phone) return this.phone.open(id);
@@ -91,14 +102,16 @@ export class Workspace {
       unavailable: true, destroy() { this.node.remove(); },
     };
     const title = registry.get(id)?.title || id;
-    const handle = el('button.dock-handle', { text: title, title: 'Drag to dock ' + title, 'aria-label': 'Move ' + title });
+    const handle = el('button.dock-handle', { text: title, title: 'Drag to move, double click to maximise', 'aria-label': 'Move ' + title, ondblclick: () => view('toggleMax', this, id) });
+    const max = el('button', { text: '⤢', title: 'Maximise or restore (Esc)', 'aria-label': 'Maximise ' + title, onclick: () => view('toggleMax', this, id) });
     const tabs = el('div.dock-tabs', { role: 'tablist', 'aria-label': title + ' group' });
-    const bar = el('div.dock-title', {}, [handle,
+    const bar = el('div.dock-title', {}, [handle, max,
+      el('button', { text: '⛶', title: 'Full screen', 'aria-label': title + ' full screen', onclick: () => view('fullscreen', this, id) }),
       el('button', { text: '⋯', title: 'Panel actions', 'aria-label': title + ' panel actions', onclick: () => panelMenu(this, id) }),
-      el('button', { text: '×', title: 'Close panel', 'aria-label': 'Close ' + title, onclick: () => this.hide(id) }),
+      el('button', { text: '×', title: this.solo ? 'Back to the main window' : 'Close panel', 'aria-label': 'Close ' + title, onclick: () => this.solo ? view('dockBack', this, id) : this.hide(id) }),
     ]);
     const element = el('section.dock-frame', { 'data-dock-panel': id, 'aria-label': title }, [bar, tabs, el('div.dock-content', {}, [made.node])]);
-    this.frames.set(id, { element, tabs, made });
+    this.frames.set(id, { element, tabs, made, max });
     this.root.append(element);
     gestures(this, handle, id);
   }
@@ -107,6 +120,7 @@ export class Workspace {
   }
 
   move(id, target, edge) {
+    if (this.state.max) this.state.max = null;
     this.state.tree = model.dock(this.state.tree, id, target, edge);
     this.live.textContent = `${registry.get(id)?.title || id} moved ${edge === 'center' ? 'into group' : 'to ' + edge}`;
     this.render();
@@ -130,7 +144,7 @@ export class Workspace {
     this.render();
   }
   reset() {
-    this.state = { tree: model.initial(this.layout), hidden: [] };
+    this.state = { tree: model.initial(this.layout), hidden: [], popped: this.state.popped, max: null };
     this.sync();
   }
   destroy() {
