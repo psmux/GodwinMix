@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.39 (2026-12-17)
+
+Panels can now be moved, maximised, made full screen and popped out into their own window. Plugin panels such as Playout get all of it too.
+
+* Any panel can be moved by dragging any of its tabs. Before, only the title of the panel in front could be dragged, so a panel at the back of a group of tabs could not be moved by any route people tried. A tab dropped on an edge of its own group splits it out; dropped along an edge of the workspace it takes that whole side. Tabs now wrap, so none sits hidden off the end of the strip.
+* Maximise a panel inside the window with the new button in its header, a double click on its title or tab, or its menu. Esc puts the layout back exactly.
+* Full screen a panel from its header or menu. In the desktop app the whole window goes full screen. Esc leaves.
+* Pop a panel out into its own window, which can go to another display, be resized and be made full screen. Closing it puts the panel back where it was, and a popped out panel opens again on the next start.
+* The panel menu has Move left, right, up, down and Split out of group, for the keyboard.
+* The eager page budgets grew by about 5 kB for the buttons, the drag and Esc. Maximise, full screen and panel windows load only when first used.
+
 ## 0.3.38 (2026-12-16)
 
 A round of fixes found by load testing 0.3.37 on slow and busy machines, and by running the tests on Windows, macOS and Linux side by side.
