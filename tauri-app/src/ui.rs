@@ -19,7 +19,7 @@ const EXIT_STOP_EVERYTHING: i32 = 2;
 /// operator UI looks for it, so the desktop app never asks a person to type a
 /// token it generated itself, and the address bar is clean by the time the
 /// page draws.
-const SEED_TOKEN: &str = r#"
+pub(crate) const SEED_TOKEN: &str = r#"
 (function () {
   try {
     var url = new URL(window.location.href);
@@ -119,6 +119,7 @@ fn on_navigation(app: &AppHandle, url: &Url) -> bool {
         "save-project" => crate::page_menu::save_project(app, url),
         "fullscreen" => crate::output::main_fullscreen(app, url),
         "programme-output" => crate::output::menu(app),
+        "panel-window" => crate::panels::open(app, url),
         "programme-output-close" => crate::output::stop(app),
         "open-in-browser" => crate::browser::open(app),
         _ => {}

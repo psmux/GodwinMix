@@ -40,6 +40,7 @@ mod lan;
 mod lan_menu;
 mod output;
 mod page_menu;
+mod panels;
 mod permissions;
 mod plugins;
 mod restart;
@@ -125,6 +126,8 @@ fn main() {
             // keep running in the background, or cancel. It never hides the
             // window into the tray without that answer. See `close`.
             RunEvent::WindowEvent { label, event: WindowEvent::Resized(_), .. } if label == "main" => fullscreen::resized(app),
+            // A panel's own window closed: its panel goes back into the main window.
+            RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label.starts_with("panel-") => panels::closed(app, &label),
             RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. } => {
                 if label == "main" {
                     api.prevent_close();
@@ -170,6 +173,8 @@ pub fn quit(app: &AppHandle, stop_core: bool) {
         // Window geometry is saved by the plugin when the run loop ends, and
         // the run loop is not going to end: this leaves at once instead.
         let _ = app.save_window_state(StateFlags::POSITION | StateFlags::SIZE | StateFlags::MAXIMIZED);
+        // Panels in their own windows stay out in the saved layout, to open again next time.
+        panels::close_all(&app);
         std::process::exit(code);
     });
 }
@@ -183,6 +188,7 @@ pub fn relaunch(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         wind_down(&app, false).await;
         let _ = app.save_window_state(StateFlags::POSITION | StateFlags::SIZE | StateFlags::MAXIMIZED);
+        panels::close_all(&app);
         app.restart();
     });
 }
