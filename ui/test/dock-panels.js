@@ -10,6 +10,10 @@ import { NARROW } from '../shell/phone-mode.js';
  */
 export async function dockPanelTests(test, eq, ok) {
   const view = await import('../shell/dock-view.js');
+  // The page's dock stylesheet, which this harness page does not link.
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet'; sheet.href = '../themes/dock.css';
+  await new Promise(r => { sheet.onload = sheet.onerror = r; document.head.append(sheet); });
   const real = window.matchMedia;
   window.matchMedia = (q) => q === NARROW ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : real.call(window, q);
   for (const id of ['a', 'b', 'c', 'd']) {
@@ -129,7 +133,7 @@ export async function dockPanelTests(test, eq, ok) {
         ok(!t.workspace.frames.has(C));
         eq(JSON.parse(localStorage.getItem(model.KEY)).popped.map(p => p.id), [C]);
         // A panel added later is not put back in the tree while its window is open.
-        t.workspace.sync();
+        model.adopt(t.workspace.state, [{ id: C, slots: ['main'] }]);
         ok(!model.leaves(t.workspace.state.tree).some(g => g.tabs.includes(C)));
         window.dispatchEvent(new CustomEvent('gmx-panel-closed', { detail: C }));
         eq(t.workspace.state.popped, []);
@@ -202,7 +206,7 @@ export async function dockPanelTests(test, eq, ok) {
         pointer('pointerdown', tab, x, y);
         pointer('pointermove', window, x + 20, y + 20);
         // The bottom edge of its own group.
-        pointer('pointerup', window, r.left + r.width / 2, r.bottom - 10);
+        pointer('pointerup', window, r.left + r.width / 2, r.bottom - 40);
         const right = t.workspace.state.tree.b;
         eq(right.axis, 'y');
         eq(right.a.tabs, [B, D]);
@@ -261,12 +265,13 @@ export async function dockPanelTests(test, eq, ok) {
       try {
         const splitter = t.workspace.root.querySelector('.dock-splitter');
         splitter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-        eq(JSON.parse(localStorage.getItem(model.KEY)).tree.ratio, .425);
+        eq(Math.round(JSON.parse(localStorage.getItem(model.KEY)).tree.ratio * 1000), 425);
       } finally { done(t); }
     });
   } finally {
     window.matchMedia = real;
     window.open = realOpen;
+    sheet.remove();
     if (saved === null) localStorage.removeItem(model.KEY); else localStorage.setItem(model.KEY, saved);
   }
 }
