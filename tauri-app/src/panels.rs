@@ -43,10 +43,21 @@ pub fn open(app: &AppHandle, url: &Url) {
         let _ = window.set_focus();
         return;
     }
-    if let Err(e) = build(app, &label, &id) {
-        eprintln!("[desktop] the panel {id} could not open in its own window: {e}");
-        tell_main(app, &id);
-    }
+    // Not from inside the navigation callback, where WebView2 cannot make a
+    // second webview and the window sits at about:blank, and not from a worker
+    // thread, which deadlocked against the window state plugin: queued for
+    // the main thread's next turn, which is where `build_window` runs too.
+    // Asked from a worker, because asked from the main thread it runs at once.
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Err(e) = build(&handle, &label, &id) {
+                eprintln!("[desktop] the panel {id} could not open in its own window: {e}");
+                tell_main(&handle, &id);
+            }
+        });
+    });
 }
 
 fn build(app: &AppHandle, label: &str, id: &str) -> tauri::Result<()> {
