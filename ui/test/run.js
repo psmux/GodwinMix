@@ -20,6 +20,7 @@ import { sceneFixTests, sceneFixLoadTests } from "./scene-fix.js";
 import { scenePictureTests } from "./scene-pictures.js";
 import { greenScreenTests } from "./green-screen.js";
 import { dockTests } from "./dock.js";
+import { dockPanelTests } from "./dock-panels.js";
 import { welcomeStepTests } from "./welcome.js";
 import { channelTests } from "./channels.js";
 import { liveboxTests } from "./channels-livebox.js";
@@ -3158,6 +3159,12 @@ tileLevelTests(test, eq, ok)
   .catch((e) => {
     failed += 1;
     line("fail", "the output numbers suite threw: " + e.message);
+    console.error(e);
+  })
+  .then(() => dockPanelTests(test, eq, ok))
+  .catch((e) => {
+    failed += 1;
+    line("fail", "the panel maximise and pop out suite threw: " + e.message);
     console.error(e);
   })
   .then(numberKeySuite)

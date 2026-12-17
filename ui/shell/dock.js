@@ -28,9 +28,10 @@ export class Workspace {
     ]);
     if (this.solo) { host.classList.add('dock-solo'); view('solo', this); }
     else if (this.state.popped.length) view('watch', this);
-    addEventListener('keydown', e => {
+    this.keys = e => {
       if (e.key === 'Escape' && (this.state.max || this.full) && !e.defaultPrevented && !e.target.closest?.('input,textarea,select,dialog,[role=dialog],[contenteditable]')) view('leave', this);
-    });
+    };
+    addEventListener('keydown', this.keys);
     host.append(this.toolbar, this.root);
     this.observer = new ResizeObserver(() => this.schedule());
     this.observer.observe(this.root);
@@ -150,6 +151,7 @@ export class Workspace {
   destroy() {
     this.phone?.destroy();
     this.observer.disconnect();
+    removeEventListener('keydown', this.keys);
     cancelAnimationFrame(this.raf);
     for (const frame of this.frames.values()) frame.made.destroy();
     this.frames.clear();
