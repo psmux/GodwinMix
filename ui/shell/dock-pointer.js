@@ -33,7 +33,7 @@ export function gestures(workspace, handle, id) {
       const root = workspace.root.getBoundingClientRect(), x = e.clientX - root.left, y = e.clientY - root.top;
       // Close to the workspace's own border: that whole side of it.
       const side = x < 0 || y < 0 || x > root.width || y > root.height ? null
-        : x < 16 ? 'left' : x > root.width - 16 ? 'right' : y < 16 ? 'top' : y > root.height - 16 ? 'bottom' : null;
+        : x < 12 ? 'left' : x > root.width - 12 ? 'right' : y < 12 ? 'top' : y > root.height - 12 ? 'bottom' : null;
       if (side) {
         target = null; edge = side;
         const across = side === 'left' || side === 'right', w = across ? root.width * .3 : root.width, h = across ? root.height : root.height * .3;
