@@ -37,6 +37,7 @@ pub fn open(app: &AppHandle, url: &Url) {
     if id.is_empty() || id.len() > 200 {
         return;
     }
+    let name: String = url.query_pairs().find(|(k, _)| k == "title").map(|(_, v)| v.chars().filter(|c| !c.is_control()).take(80).collect()).unwrap_or_default();
     let label = label_for(&id);
     if let Some(window) = app.get_webview_window(&label) {
         let _ = window.unminimize();
@@ -52,7 +53,7 @@ pub fn open(app: &AppHandle, url: &Url) {
     tauri::async_runtime::spawn(async move {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
-            if let Err(e) = build(&handle, &label, &id) {
+            if let Err(e) = build(&handle, &label, &id, &name) {
                 eprintln!("[desktop] the panel {id} could not open in its own window: {e}");
                 tell_main(&handle, &id);
             }
@@ -60,7 +61,7 @@ pub fn open(app: &AppHandle, url: &Url) {
     });
 }
 
-fn build(app: &AppHandle, label: &str, id: &str) -> tauri::Result<()> {
+fn build(app: &AppHandle, label: &str, id: &str, name: &str) -> tauri::Result<()> {
     let target = app.state::<Shell>().target.lock().unwrap().clone();
     let Some(target) = target else { return Ok(()) };
     let url = Url::parse(&panel_url(&target.base, &target.token, id)).map_err(|e| tauri::Error::Anyhow(e.into()))?;
@@ -69,7 +70,7 @@ fn build(app: &AppHandle, label: &str, id: &str) -> tauri::Result<()> {
     let mut config = app.config().app.windows[0].clone();
     config.label = label.into();
     config.url = WebviewUrl::External(url);
-    config.title = "GodwinMix panel".into();
+    config.title = if name.is_empty() { "GodwinMix panel".into() } else { format!("{name}: GodwinMix") };
     config.width = 900.0;
     config.height = 640.0;
     config.min_width = Some(320.0);
