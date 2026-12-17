@@ -145,7 +145,7 @@ mod tests {
     fn labels_are_safe_and_urls_carry_the_panel() {
         assert_eq!(label_for("playout/panel"), "panel-playout-panel");
         assert_eq!(label_for("a b:c"), "panel-a-b-c");
-        assert_eq!(panel_url("http://127.0.0.1:9", "", "core/audio"), "http://127.0.0.1:9/?panel=core%2Faudio");
-        assert!(panel_url("http://127.0.0.1:9", "t k", "x").ends_with("&token=t%20k"));
+        assert_eq!(panel_url("http://localhost:9", "", "core/audio"), "http://localhost:9/?panel=core%2Faudio");
+        assert!(panel_url("http://localhost:9", "t k", "x").ends_with("&token=t%20k"));
     }
 }
