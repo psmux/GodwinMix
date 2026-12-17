@@ -16,7 +16,7 @@ export function decodeLayout(value) {
   if (value.tree && !tree) throw new Error('This workspace has no valid panels. Export it again from its original browser.');
   const present = new Set(leaves(tree).flatMap(n => n.tabs));
   const hidden = Array.isArray(value.hidden) ? [...new Set(value.hidden.filter(id => typeof id === 'string' && !present.has(id)))] : [];
-  return { tree, hidden };
+  return { tree, hidden, popped: [], max: null };
 }
 function snapshot(workspace) {
   return JSON.parse(JSON.stringify({ version: 1, ...workspace.state }));

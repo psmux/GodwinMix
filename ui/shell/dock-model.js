@@ -32,7 +32,7 @@ export function adopt(state, specs) {
     state.tree = remove(state.tree, spec.id);
     state.hidden = state.hidden.filter(id => id !== spec.id);
   }
-  const known = new Set([...leaves(state.tree).flatMap(n => n.tabs), ...state.hidden]);
+  const known = new Set([...leaves(state.tree).flatMap(n => n.tabs), ...state.hidden, ...(state.popped || []).map(p => p.id)]);
   for (const spec of specs) {
     if (spec.slots.includes('header') || spec.slots.includes('modal') || known.has(spec.id)) continue;
     const utility = leaves(state.tree).find(n => n.tabs.includes('core/outputs'));
@@ -46,10 +46,12 @@ export function load(layout) {
     if (value?.version === 1) {
       const tree = clean(value.tree), active = new Set(leaves(tree).flatMap(n => n.tabs));
       const hidden = Array.isArray(value.hidden) ? [...new Set(value.hidden.filter(x => typeof x === 'string' && !active.has(x)))] : [];
-      return { tree, hidden };
+      // A panel in its own window, with where it goes back to.
+      const popped = (Array.isArray(value.popped) ? value.popped : []).filter(p => typeof p?.id === 'string' && !active.has(p.id) && !hidden.includes(p.id));
+      return { tree, hidden, popped, max: active.has(value.max) ? value.max : null };
     }
   } catch { /* Storage is optional. */ }
-  return { tree: initial(layout), hidden: [] };
+  return { tree: initial(layout), hidden: [], popped: [], max: null };
 }
 export function save(state) {
   try { localStorage.setItem(KEY, JSON.stringify({ version: 1, ...state })); } catch { /* Session layout still works. */ }
@@ -60,6 +62,11 @@ export function remove(tree, id) {
   return clean({ ...tree, a: remove(tree.a, id), b: remove(tree.b, id) });
 }
 export function dock(tree, id, targetId, edge) {
+  // No target: the panel takes that whole side of the workspace.
+  if (!targetId && edge !== 'center') {
+    const rest = remove(tree, id), before = edge === 'left' || edge === 'top', mine = leaf([id]);
+    return rest ? { axis: edge === 'left' || edge === 'right' ? 'x' : 'y', ratio: before ? .3 : .7, a: before ? mine : rest, b: before ? rest : mine } : mine;
+  }
   if (id === targetId || !leaves(tree).some(n => n.tabs.includes(targetId))) return tree;
   if (!['left', 'right', 'top', 'bottom', 'center'].includes(edge)) return tree;
   const next = remove(tree, id);

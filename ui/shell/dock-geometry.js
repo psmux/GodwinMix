@@ -8,6 +8,11 @@ export function positionWorkspace(workspace) {
     const frame = workspace.frames.get(rect.node.active);
     if (frame) place(frame.element, rect);
   }
+  // A maximised panel takes the whole workspace; the tree under it is untouched.
+  const max = workspace.frames.get(workspace.state.max);
+  workspace.root.classList.toggle('dock-maxed', !!max);
+  for (const frame of workspace.frames.values()) frame.element.classList.toggle('dock-max', frame === max);
+  if (max) place(max.element, box);
   const current = new Set(result.splits.map(r => r.node));
   for (const [tree, entry] of workspace.splits) {
     if (!current.has(tree)) { entry.element.remove(); workspace.splits.delete(tree); }

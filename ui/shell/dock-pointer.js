@@ -1,6 +1,6 @@
 import { el } from './dom.js';
 import { place } from './dock-geometry.js';
-import { save } from './dock-model.js';
+import { save, leaves } from './dock-model.js';
 
 function track(event, move, finish) {
   const abort = new AbortController();
@@ -16,32 +16,45 @@ function track(event, move, finish) {
   window.addEventListener('keydown', e => { if (e.key === 'Escape') end(e); }, options);
   event.preventDefault();
 }
+/** Drag `handle`, a panel's title or one of its tabs, to move panel `id`. Returns the handle. */
 export function gestures(workspace, handle, id) {
   handle.addEventListener('pointerdown', start => {
-    if (start.button !== 0 || workspace.root.clientWidth <= 760) return;
+    if (start.button !== 0 || workspace.solo || workspace.root.clientWidth <= 760) return;
     const overlay = el('div.dock-target', { 'aria-hidden': 'true' });
-    let target = null, edge = null, dragging = false, pending = 0;
+    // The rest of its own group: dropping it on an edge of that splits it out.
+    const mates = leaves(workspace.state.tree).find(g => g.tabs.includes(id))?.tabs.filter(t => t !== id) || [];
+    let target, edge, dragging = false, pending = 0;
     function update(e) {
       if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 6 && !dragging) return;
       dragging = true;
       document.body.classList.add('dock-dragging');
       if (!overlay.isConnected) workspace.root.append(overlay);
-      target = null;
-      for (const [other, frame] of workspace.frames) {
-        if (other === id) continue;
+      target = undefined;
+      const root = workspace.root.getBoundingClientRect(), x = e.clientX - root.left, y = e.clientY - root.top;
+      // Close to the workspace's own border: that whole side of it.
+      const side = x < 0 || y < 0 || x > root.width || y > root.height ? null
+        : x < 16 ? 'left' : x > root.width - 16 ? 'right' : y < 16 ? 'top' : y > root.height - 16 ? 'bottom' : null;
+      if (side) {
+        target = null; edge = side;
+        const across = side === 'left' || side === 'right', w = across ? root.width * .3 : root.width, h = across ? root.height : root.height * .3;
+        place(overlay, { x: side === 'right' ? root.width - w : 0, y: side === 'bottom' ? root.height - h : 0, w, h });
+        overlay.textContent = 'Dock along the ' + side;
+      } else for (const [other, frame] of workspace.frames) {
+        const own = other === id || mates.includes(other);
+        if (frame.element.hidden || (own && !mates.length)) continue;
         const r = frame.element.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue;
-        target = other;
-        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        edge = x < .24 ? 'left' : x > .76 ? 'right' : y < .24 ? 'top' : y > .76 ? 'bottom' : 'center';
-        const root = workspace.root.getBoundingClientRect();
+        const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+        edge = fx < .24 ? 'left' : fx > .76 ? 'right' : fy < .24 ? 'top' : fy > .76 ? 'bottom' : 'center';
+        if (own && edge === 'center') break;
+        target = other === id ? mates[0] : other;
         const box = { x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height };
         if (edge === 'left' || edge === 'right') { box.w /= 2; if (edge === 'right') box.x += box.w; }
         if (edge === 'top' || edge === 'bottom') { box.h /= 2; if (edge === 'bottom') box.y += box.h; }
         place(overlay, box);
-        overlay.textContent = edge === 'center' ? 'Group as tabs' : 'Dock ' + edge;
+        overlay.textContent = edge === 'center' ? 'Group as tabs' : 'Split ' + edge;
       }
-      overlay.hidden = !target;
+      overlay.hidden = target === undefined;
     }
     track(start, e => {
       cancelAnimationFrame(pending);
@@ -51,9 +64,10 @@ export function gestures(workspace, handle, id) {
       if (commit) update(e);
       overlay.remove();
       document.body.classList.remove('dock-dragging');
-      if (commit && target) workspace.move(id, target, edge);
+      if (commit && target !== undefined) workspace.move(id, target, edge);
     });
   });
+  return handle;
 }
 export function splitter(workspace, rect) {
   const horizontal = rect.node.axis === 'x';
