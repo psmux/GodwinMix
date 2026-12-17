@@ -1320,7 +1320,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_a_volunteer_opens_stays_under_403_kb() {
+    fn the_page_a_volunteer_opens_stays_under_408_kb() {
         // The budget from 07 Phase 3, against the set it was written about:
         // what a browser fetches to put a usable mixer on screen.
         //
@@ -1415,9 +1415,14 @@ mod tests {
         // with no raise by deleting three exports nothing imported and giving
         // the six panels that load on first show one shared element
         // (shell/lazy-panel.js) in place of six copies. Measured at 411798.
+        // Raised to 408 kB for moving a panel by any of its tabs, the grip on
+        // titles and tabs, the maximise and full screen buttons, a panel in
+        // its own window and Esc. What those do loads on first use, from
+        // shell/dock-view.js; only the buttons and the drag are here.
+        // Measured at 416603.
         assert!(
-            bytes < 403 * 1024,
-            "the page loads {} files and {bytes} bytes, over the 403 kB budget",
+            bytes < 408 * 1024,
+            "the page loads {} files and {bytes} bytes, over the 408 kB budget",
             eager.len()
         );
     }
@@ -1441,7 +1446,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_with_the_composer_open_stays_under_513_kb() {
+    fn the_page_with_the_composer_open_stays_under_518_kb() {
         // The other half of the rule: the lazy set is not somewhere to hide
         // things. This is the heaviest thing a session can become, the page
         // plus the whole designer and the two kits only it uses, and it is the
@@ -1476,7 +1481,10 @@ mod tests {
         // the composer's files did not grow. Measured at 524652 bytes.
         // Over at 525969 after the same two changes the page's own budget
         // names, and back under with the same cuts: measured at 524464 bytes.
-        assert!(bytes < 513 * 1024, "the page with the composer open is {bytes} bytes, over the 513 kB budget");
+        // Raised to 518 kB with the page's own budget, for moving panels by
+        // their tabs, maximise, full screen and panel windows; the composer's
+        // files did not grow. Measured at 529269 bytes.
+        assert!(bytes < 518 * 1024, "the page with the composer open is {bytes} bytes, over the 518 kB budget");
     }
 
     #[test]
