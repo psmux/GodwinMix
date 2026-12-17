@@ -141,7 +141,7 @@ export function popOut(workspace, id) {
 }
 
 function open(id) {
-  if (DESKTOP) { shell('panel-window?id=' + encodeURIComponent(id)); return true; }
+  if (DESKTOP) { shell('panel-window?id=' + encodeURIComponent(id) + '&title=' + encodeURIComponent(title(id))); return true; }
   const url = new URL(location.href);
   url.search = '?panel=' + encodeURIComponent(id);
   url.hash = '';
