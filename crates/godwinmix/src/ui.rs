@@ -219,6 +219,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("panels/channels/livebox-parse.js", include_str!("../../../ui/panels/channels/livebox-parse.js")),
     ("panels/channels/layout.js", include_str!("../../../ui/panels/channels/layout.js")),
     ("panels/channels/local.js", include_str!("../../../ui/panels/channels/local.js")),
+    ("panels/channels/watch-ways.js", include_str!("../../../ui/panels/channels/watch-ways.js")),
     ("panels/channels/model.js", include_str!("../../../ui/panels/channels/model.js")),
     ("panels/channels/paste.js", include_str!("../../../ui/panels/channels/paste.js")),
     ("panels/channels/paste-labels.js", include_str!("../../../ui/panels/channels/paste-labels.js")),
@@ -702,6 +703,7 @@ const DEV_ASSETS: &[(&str, &str)] = &[
     ("test/channels-feeds.js", include_str!("../../../ui/test/channels-feeds.js")),
     ("test/channels-rows.js", include_str!("../../../ui/test/channels-rows.js")),
     ("test/channels-local.js", include_str!("../../../ui/test/channels-local.js")),
+    ("test/channels-watch-ways.js", include_str!("../../../ui/test/channels-watch-ways.js")),
     ("test/channels-preview.js", include_str!("../../../ui/test/channels-preview.js")),
     ("test/channels.html", include_str!("../../../ui/test/channels.html")),
     // hls.js against an HLS output on this core, beside a clock to the

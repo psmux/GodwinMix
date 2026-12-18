@@ -80,6 +80,7 @@ machine, in ms:
 | Fast, the first viewer of a link (its pipeline built for them), 8 joins | median 1496, 1103 to 2268 | median 501, 428 to 644 |
 | Fast, while another viewer keeps the pipeline built, 5 joins | median 97 | median 105 |
 | WebRTC, while the pipeline is built, 5 joins | median 1926 | median 1851, 571 to 3398 |
+| WebRTC, the first viewer of a link, 5 joins | not measured | median 3810, 3734 to 5361 |
 
 The first viewer used to wait for the encoder's next keyframe: up to the
 whole interval, 2 s here, on top of loading the page. A station passes the
@@ -103,7 +104,10 @@ same way a WebRTC viewer's PLI does.
 WebRTC still waits for the next keyframe: the group cannot be sent to a
 viewer whose connection is not up yet, and the browser decodes nothing
 before a keyframe. The way to shorten it is a shorter keyframe interval at
-the encoder; at 1 s the wait is half what it is above.
+the encoder; at 1 s the wait is half what it is above. The first WebRTC
+viewer of a link waits longer still, 3.8 s here: building the pipeline,
+the offer and answer, ICE and DTLS all come before that keyframe wait, and
+none of it was looked into for this.
 
 ## Where the time goes
 
