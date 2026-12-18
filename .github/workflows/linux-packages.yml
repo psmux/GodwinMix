@@ -107,8 +107,12 @@ jobs:
           - { arch: amd64, triple: x86_64-unknown-linux-gnu, runner: ubuntu-latest }
           - { arch: arm64, triple: aarch64-unknown-linux-gnu, runner: ubuntu-24.04-arm }
     env:
-      # The same numbers release.yml uses for the other platforms.
-      RUNTIME_BUDGET_MB: 160
+      # The same numbers release.yml uses for the other platforms, except the
+      # runtime: 175 here, not 160. The official Windows and macOS runtimes
+      # carry gst-plugins-rs already; this one builds it, and rswebrtc,
+      # webrtchttp, isobmff, livesync, dav1d and libdav1d add 21 MB to what
+      # measured 148. 169.2 MB with them at 1.28.10.
+      RUNTIME_BUDGET_MB: 175
       PLUGINS_BUDGET_MB: 20
       ON_DEMAND_PLUGINS_BUDGET_MB: 80
       # No FUSE in a container. The AppImage tools run unpacked instead.
