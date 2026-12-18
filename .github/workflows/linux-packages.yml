@@ -266,12 +266,20 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: WebRTC, CMAF, livesync and dav1d elements in the .deb
         run: bash src/dev/check-bundled-elements.sh /usr/lib/GodwinMix/gstreamer/linux
+      # Unpacked with unsquashfs rather than the AppImage's own
+      # --appimage-extract, whose runtime refused its arguments in these
+      # containers. The squashfs starts where the ELF runtime's section
+      # headers end.
       - name: The same in the AppImage
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          cd pkg
-          chmod +x ./*.AppImage
-          ./*.AppImage --appimage-extract >/dev/null
-          bash ../src/dev/check-bundled-elements.sh "$(find squashfs-root -type d -path '*/gstreamer/linux' | head -1)"
+          apt-get install -y --no-install-recommends squashfs-tools
+          image="$(ls pkg/*.AppImage | head -1)"
+          field() { od -An -t "u$2" -j "$1" -N "$2" "$image" | tr -d ' '; }
+          offset=$(( $(field 40 8) + $(field 58 2) * $(field 60 2) ))
+          unsquashfs -q -o "$offset" -d appimage "$image" >/dev/null
+          bash src/dev/check-bundled-elements.sh "$(find appimage -type d -path '*/gstreamer/linux' | head -1)"
       # The server archive on this distribution's own GStreamer, installed
       # the way docs/how-to/install-on-linux.md says.
       - name: The same from the server archive, on the system's GStreamer
