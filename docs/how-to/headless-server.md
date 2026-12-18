@@ -38,7 +38,8 @@ One binary and the distribution's GStreamer packages.
 
 ```sh
 sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-  gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
+  gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav \
+  gstreamer1.0-nice
 
 sudo useradd --system --home /var/lib/godwinmix --shell /usr/sbin/nologin godwinmix
 sudo install -d -o godwinmix -g godwinmix /etc/godwinmix /var/lib/godwinmix /var/lib/godwinmix/media

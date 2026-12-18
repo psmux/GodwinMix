@@ -13,13 +13,19 @@
 //! macOS the release rewrites the binary's library paths to the ones inside
 //! the app (see the release workflow), and this sets where the plugins are. A
 //! variable already set, by the desktop app or by a person, is left alone.
-//! Linux packages use the system's GStreamer and need nothing here.
+//! The Linux server archive uses the system's GStreamer, and carries only the
+//! plugins no distribution packages (the gst-plugins-rs ones: WHIP and WHEP,
+//! cmafmux, livesync, dav1ddec) in a `gstreamer-1.0` folder beside the mixer.
+//! That folder is added to GST_PLUGIN_PATH, ahead of anything already there,
+//! so the system's plugins still load as before.
 
 use std::path::{Path, PathBuf};
 
 /// Point this process at the GStreamer beside it, when there is one.
 pub fn prepare() {
     let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) else { return };
+    #[cfg(target_os = "linux")]
+    add_archive_plugins(&exe_dir);
     let Some(root) = root(&exe_dir) else { return };
     #[cfg(windows)]
     add_to_path(&root.join("bin"));
@@ -64,5 +70,24 @@ fn add_to_path(bin: &Path) {
     }
     if let Ok(joined) = std::env::join_paths(std::iter::once(bin.to_path_buf()).chain(std::env::split_paths(&path))) {
         std::env::set_var("PATH", joined);
+    }
+}
+
+/// The server archive's own plugins, in `gstreamer-1.0` beside the mixer.
+/// Searched before GST_PLUGIN_PATH's own entries and the system directory.
+#[cfg(target_os = "linux")]
+fn add_archive_plugins(exe_dir: &Path) {
+    let dir = exe_dir.join("gstreamer-1.0");
+    if !dir.is_dir() {
+        return;
+    }
+    let current = std::env::var_os("GST_PLUGIN_PATH").unwrap_or_default();
+    if std::env::split_paths(&current).any(|p| p == dir) {
+        return;
+    }
+    let all = std::iter::once(dir).chain(std::env::split_paths(&current).filter(|p| !p.as_os_str().is_empty()));
+    if let Ok(joined) = std::env::join_paths(all) {
+        // Before any thread exists: this is the first line of main.
+        std::env::set_var("GST_PLUGIN_PATH", joined);
     }
 }

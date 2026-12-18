@@ -11,7 +11,7 @@
 # the app needs, so a missing one cannot ship quietly.
 #
 # Built here rather than taken from the distribution:
-#   * GStreamer 1.28.9, all seven modules. 22.04 has 1.20.
+#   * GStreamer 1.28.10, all seven modules. 22.04 has 1.20.
 #   * libnice 0.1.24 and its plugin, because webrtcbin in 1.28 needs 0.1.23
 #     or later.
 #   * SVT-AV1 3.1.2, because svtav1enc needs 1.1 or later and 22.04 has 0.9.
@@ -25,19 +25,19 @@
 set -euo pipefail
 
 PREFIX="${1:?usage: build-gstreamer.sh <prefix>}"
-GST=1.28.9
+GST=1.28.10
 JOBS="$(nproc)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 declare -A SHA=(
-    [gstreamer-$GST.tar.xz]=6dbf744f583131a34845cc641e803843766a9ba80ce00378a9043fd6d8d5fb38
-    [gst-plugins-base-$GST.tar.xz]=c1fda668b520e6aef763c0eb962c032c9fe52bce322e8b00c69b4e9e847bddc1
-    [gst-plugins-good-$GST.tar.xz]=e518cd97483706a252e95e60312a22d23dec6f5e7673af6f5bde719c3a9ca7f4
-    [gst-plugins-bad-$GST.tar.xz]=4a4e0b7bf84f868378c48f143a7ac3a98923b488a5b74f1a35ba46bc3c43f6b1
-    [gst-plugins-ugly-$GST.tar.xz]=550a52536962186f5488e06b5c08f31ae0f18400aee32a3385156d31cb4b1189
-    [gst-libav-$GST.tar.xz]=4b3df21fa70972a80891d2298cf32c14a62c3db4483d545c7ac018230399186b
-    [gst-rtsp-server-$GST.tar.xz]=b87ed564d857a226a3135bd2c42eae7b40eb64031cb9cbce124722af92cc8b9d
+    [gstreamer-$GST.tar.xz]=041320e1889a998af84084546dbc4028d977727c4b9e247e67b6716dc0e597f8
+    [gst-plugins-base-$GST.tar.xz]=b8794b37bf24ab961444a32e4584d80718ef46f6172b5894a1cff472703520ab
+    [gst-plugins-good-$GST.tar.xz]=1d5b4eadb355abebc73007431040802697331f50800b301369dcdbe1435ecd80
+    [gst-plugins-bad-$GST.tar.xz]=d1f977b31a955f2e4056bf76e4140aedb6514dd4ac6cf827677053b6778b37ae
+    [gst-plugins-ugly-$GST.tar.xz]=4805392d6f87d745642ffab4ff65cfbb8fb2b99f973400e3ecea4efb3642f3b0
+    [gst-libav-$GST.tar.xz]=0a1988dff6fee52a238544187c58a843091d054b2c93bcb559cb505153930153
+    [gst-rtsp-server-$GST.tar.xz]=ca9704ab8a7806e30bb1d090855958f14a812e4f40af38327e7562940d9d0105
     [ffmpeg-7.1.5.tar.xz]=de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f
     [libnice-0.1.24.tar.gz]=1da5ac13ed5d4e175e0d2d46ad3748c6635244f8f3eb2b8e31578ef59aa2ddce
     [SVT-AV1-v3.1.2.tar.gz]=d0d73bfea42fdcc1222272bf2b0e2319e9df5574721298090c3d28315586ecb1

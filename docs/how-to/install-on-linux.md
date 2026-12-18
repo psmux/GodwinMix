@@ -159,12 +159,21 @@ it. Full instructions are in
 
 ```sh
 sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-  gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-tools
+  gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-tools \
+  gstreamer1.0-nice
 tar xzf godwinmix-0.2.0-x86_64-unknown-linux-gnu.tar.gz
 cd godwinmix-0.2.0-x86_64-unknown-linux-gnu
 ./godwinmix          # writes godwinmix.toml here on the first run
 # stop it, put a token in godwinmix.toml, then start it again
 ```
+
+`gstreamer1.0-nice` is what WebRTC (the WHEP output, phone cameras, guests)
+connects with. No distribution packages the GStreamer plugins written in Rust,
+so the archive carries the ones the mixer uses in a `gstreamer-1.0` folder
+beside the binary: the WHIP and WHEP elements, `cmafmux` for LL-HLS,
+`livesync` and `dav1ddec`. Keep that folder next to `godwinmix` and the mixer
+finds it. The WHIP and WHEP elements need GStreamer 1.22 or later (Debian 12,
+Ubuntu 24.04); on Ubuntu 22.04's 1.20 the rest load and those two do not.
 
 The archive also carries `deploy/systemd/godwinmix.service` for running it as a
 service. Or skip all of it and use the container, which has its GStreamer

@@ -157,6 +157,13 @@ REQUIRED="compositor videoflip videocrop videoscale audiomixer proxysink
 # Homebrew dropped Intel, has no WebP decoder at all, neither webpdec nor
 # avdec_webp, the same as the official Windows runtime. A WebP picture does not
 # open there; dev/bundle-gstreamer.ps1 leaves it out for the same reason.
+# The Linux image builds gst-plugins-rs and dav1d itself (see
+# dev/linux-baseline/build-gst-plugins-rs.sh), so a Linux tree without the
+# WHIP and WHEP elements, cmafmux, livesync or dav1ddec is a broken build.
+if [[ "$PLATFORM" == linux ]]; then
+    REQUIRED="$REQUIRED
+    whipclientsink whipserversrc whepclientsrc cmafmux livesync dav1ddec"
+fi
 if [[ "$FROM" == *GStreamer.framework* ]]; then
     REQUIRED="${REQUIRED/webpdec /}"
 fi

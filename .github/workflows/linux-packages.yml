@@ -4,7 +4,9 @@ name: linux packages
 # runs on the most machines, then proved on them.
 #
 #   * The build runs inside dev/linux-baseline/Dockerfile: Ubuntu 22.04,
-#     glibc 2.35, baseline x86-64, GStreamer 1.28.9 built from source. Built
+#     glibc 2.35, baseline x86-64, GStreamer 1.28.10 built from source,
+#     with dav1d and the gst-plugins-rs plugins the app uses (rswebrtc,
+#     fmp4, livesync, dav1d) built against it. Built
 #     on a runner's own Ubuntu instead, 0.3.30 needed glibc 2.43 and 0.3.29 a
 #     2013 or newer CPU, and neither started on most Linux machines or any
 #     Raspberry Pi.
@@ -139,7 +141,11 @@ jobs:
 
       # For a server or a Pi with no desktop: the two binaries and the
       # example config. The distribution's GStreamer, 1.20 or later, is the
-      # one dependency, which is what the mixer was compiled against.
+      # one dependency, which is what the mixer was compiled against. No
+      # distribution packages gst-plugins-rs, so its plugins the mixer uses
+      # travel in gstreamer-1.0/, which the mixer adds to GST_PLUGIN_PATH, with
+      # the dav1d library dav1ddec links. rswebrtc needs GStreamer 1.22, so on
+      # 1.20 the WHIP and WHEP plugin elements do not load and the rest do.
       - name: The server archive
         run: |
           # The tag without its v, or the commit on a branch or a rehearsal.
@@ -149,6 +155,13 @@ jobs:
           mkdir -p "pkg/$name" out
           cp target/release/godwinmix target/release/gmx "pkg/$name/"
           cp README.md LICENSE godwinmix.example.toml deploy/systemd/godwinmix.service "pkg/$name/"
+          mkdir "pkg/$name/gstreamer-1.0"
+          for plugin in rswebrtc rswebrtchttp fmp4 livesync dav1d; do
+            cp /opt/gst/lib/gstreamer-1.0/libgst$plugin.so "pkg/$name/gstreamer-1.0/"
+          done
+          cp -L /opt/gst/lib/libdav1d.so.7 "pkg/$name/gstreamer-1.0/"
+          patchelf --set-rpath '$ORIGIN' "pkg/$name/gstreamer-1.0/libgstdav1d.so"
+          du -sh "pkg/$name/gstreamer-1.0"
           tar czf "out/$name.tar.gz" -C pkg "$name"
 
       - name: The mixer, as a sidecar
@@ -224,6 +237,10 @@ jobs:
         with:
           name: desktop-linux-${{ matrix.arch }}
           path: pkg
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}-unknown-linux-gnu
+          path: server
       - name: Install the .deb
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -234,6 +251,33 @@ jobs:
         run: godwinmix --version
       - name: --headless-check passes
         run: xvfb-run -a godwinmix-desktop --headless-check
+      # The WebRTC, LL-HLS and AV1 elements, out of the runtime the .deb and
+      # the AppImage carry, with the system's GStreamer shut out.
+      # dev/check-bundled-elements.sh says which one is missing.
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: dev/check-bundled-elements.sh
+          sparse-checkout-cone-mode: false
+      - name: WebRTC, CMAF, livesync and dav1d elements in the .deb
+        run: bash src/dev/check-bundled-elements.sh /usr/lib/GodwinMix/gstreamer/linux
+      - name: The same in the AppImage
+        run: |
+          cd pkg
+          chmod +x ./*.AppImage
+          ./*.AppImage --appimage-extract >/dev/null
+          bash ../src/dev/check-bundled-elements.sh "$(find squashfs-root -type d -path '*/gstreamer/linux' | head -1)"
+      # The server archive on this distribution's own GStreamer, installed
+      # the way docs/how-to/install-on-linux.md says.
+      - name: The same from the server archive, on the system's GStreamer
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get install -y --no-install-recommends gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
+            gstreamer1.0-tools gstreamer1.0-plugins-ugly gstreamer1.0-nice
+          mkdir archive && tar xzf server/*.tar.gz -C archive
+          bash src/dev/check-bundled-elements.sh --archive archive/*/gstreamer-1.0
 
   # The server archive on Ubuntu 22.04's own GStreamer, 1.20, which is the
   # oldest the docs promise. The .deb above carries its own 1.28 and never
@@ -268,9 +312,15 @@ jobs:
           apt-get install -y --no-install-recommends curl jq ffmpeg ca-certificates \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-tools \
-            gstreamer1.0-plugins-ugly
+            gstreamer1.0-plugins-ugly gstreamer1.0-nice
       - name: A minute on air
         run: bash dev/server-on-system-gstreamer.sh pkg/*.tar.gz 60
+      # The archive's own plugins on 1.20: cmafmux, livesync and dav1ddec
+      # load; the WHIP and WHEP ones need 1.22 and are reported.
+      - name: WebRTC, CMAF, livesync and dav1d elements
+        run: |
+          mkdir archive && tar xzf pkg/*.tar.gz -C archive
+          bash dev/check-bundled-elements.sh --archive archive/*/gstreamer-1.0
 
   # A 2008 CPU: no AVX, no BMI, no MOVBE. qemu-user runs each program with the
   # host's kernel, so this is the instruction set and nothing else.
@@ -299,7 +349,8 @@ jobs:
           # would run on the runner's own CPU and prove nothing.
           export GST_REGISTRY=/tmp/registry.bin GST_REGISTRY_FORK=no \
             GST_PLUGIN_SYSTEM_PATH=$G/lib/gstreamer-1.0 LD_LIBRARY_PATH=$G/lib
-          for element in compositor x264enc openh264enc webrtcbin srtsink rtmp2sink avdec_h264; do
+          for element in compositor x264enc openh264enc webrtcbin srtsink rtmp2sink avdec_h264 \
+              whipclientsink whepclientsrc cmafmux livesync dav1ddec; do
             qemu-x86_64 -cpu Nehalem $G/bin/gst-inspect-1.0 "$element" > /dev/null
             echo "$element ok"
           done
