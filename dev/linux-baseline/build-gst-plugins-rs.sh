@@ -18,12 +18,13 @@
 #   * gst-plugins-rs at the tag that matches the GStreamer release in the
 #     prefix, one plugin per cargo run, so each asks for the oldest GStreamer
 #     its own code needs and no more (cargo unifies features within a run):
-#       rswebrtc     whipclientsink, whipserversrc, whepclientsrc and
+#       rswebrtc     (needs GStreamer 1.22) whipclientsink, whipserversrc, whepclientsrc and
 #                    whepserversink. Only the WHIP and WHEP signallers, with
 #                    rustls on ring: no AWS, LiveKit, Janus or web server.
 #       rswebrtchttp whipsink and whepsrc, the older pair the WHIP plugin
 #                    falls back to.
-#       fmp4         cmafmux, isofmp4mux and the rest of the fMP4 muxers.
+#       isobmff      cmafmux, isofmp4mux and the rest of the MP4 muxers
+#                    (the fmp4 plugin of older releases). Needs 1.26.
 #       livesync     livesync.
 #       dav1d        dav1ddec.
 #
@@ -77,11 +78,11 @@ build() {
 }
 build -p gst-plugin-webrtc --no-default-features --features whip,whep,rustls-ring
 build -p gst-plugin-webrtchttp
-build -p gst-plugin-fmp4
+build -p gst-plugin-isobmff
 build -p gst-plugin-livesync
 build -p gst-plugin-dav1d
 
-for name in rswebrtc rswebrtchttp fmp4 livesync dav1d; do
+for name in rswebrtc rswebrtchttp isobmff livesync dav1d; do
     so="$CARGO_TARGET_DIR/release/libgst$name.so"
     [[ -f "$so" ]] || { echo "the build made no $so" >&2; exit 1; }
     install -m 0755 "$so" "$PREFIX/lib/gstreamer-1.0/"
@@ -105,6 +106,6 @@ for element in whipclientsink whipserversrc whepclientsrc whepserversink whipsin
 done
 if [[ $failed -ne 0 ]]; then
     rm -f "$GST_REGISTRY"
-    GST_DEBUG=GST_PLUGIN_LOADING:2 "$PREFIX/bin/gst-inspect-1.0" -b 2>&1 | grep -iE 'rs|fmp4|livesync|dav1d' | head -20 >&2 || true
+    GST_DEBUG=GST_PLUGIN_LOADING:2 "$PREFIX/bin/gst-inspect-1.0" -b 2>&1 | grep -iE 'rs|isobmff|livesync|dav1d' | head -20 >&2 || true
     exit 1
 fi

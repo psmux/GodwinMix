@@ -172,8 +172,10 @@ connects with. No distribution packages the GStreamer plugins written in Rust,
 so the archive carries the ones the mixer uses in a `gstreamer-1.0` folder
 beside the binary: the WHIP and WHEP elements, `cmafmux` for LL-HLS,
 `livesync` and `dav1ddec`. Keep that folder next to `godwinmix` and the mixer
-finds it. The WHIP and WHEP elements need GStreamer 1.22 or later (Debian 12,
-Ubuntu 24.04); on Ubuntu 22.04's 1.20 the rest load and those two do not.
+finds it. Each needs a recent enough GStreamer from the distribution:
+`livesync` and `dav1ddec` load on 1.20 (Ubuntu 22.04), the WHIP and WHEP
+elements on 1.22 (Debian 12) and later, and `cmafmux` on 1.26 (Debian 13) and
+later. The .deb and the AppImage carry GStreamer 1.28 with all of them.
 
 The archive also carries `deploy/systemd/godwinmix.service` for running it as a
 service. Or skip all of it and use the container, which has its GStreamer

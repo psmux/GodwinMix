@@ -71,7 +71,7 @@ RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-too
     && rustup component add llvm-tools \
     && chmod -R a+rwX /opt/rust
 
-# The Rust plugins (rswebrtc for WHIP and WHEP, fmp4 for cmafmux, livesync,
+# The Rust plugins (rswebrtc for WHIP and WHEP, isobmff for cmafmux, livesync,
 # dav1d) and dav1d itself, into the same prefix. After Rust, which builds them.
 COPY build-gst-plugins-rs.sh /usr/local/bin/build-gst-plugins-rs.sh
 RUN /usr/local/bin/build-gst-plugins-rs.sh /opt/gst && chmod -R a+rwX /opt/rust

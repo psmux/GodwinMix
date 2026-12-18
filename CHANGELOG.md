@@ -2,7 +2,7 @@
 
 ## 0.3.40 (unreleased)
 
-* Linux packages now carry the GStreamer plugins written in Rust that the app uses, built for the Ubuntu 22.04 baseline on x86_64 and arm64: the WHIP and WHEP elements (`whipclientsink`, `whipserversrc`, `whepclientsrc`, `whepserversink`), `cmafmux` for the CMAF and LL-HLS packager, `livesync` and `dav1ddec`, with dav1d 1.5.5. The .deb and the AppImage have them in their bundled runtime, and the server archives in a `gstreamer-1.0` folder the mixer adds to its plugin path. The bundled GStreamer moves to 1.28.10. Every distribution in the Linux test matrix now proves each element loads from the .deb, the AppImage and the server archive.
+* Linux packages now carry the GStreamer plugins written in Rust that the app uses, built for the Ubuntu 22.04 baseline on x86_64 and arm64: the WHIP and WHEP elements (`whipclientsink`, `whipserversrc`, `whepclientsrc`, `whepserversink`), `cmafmux` for the CMAF and LL-HLS packager, `livesync` and `dav1ddec`, with dav1d 1.5.5. The .deb and the AppImage have them in their bundled runtime. The server archives carry them in a `gstreamer-1.0` folder the mixer adds to its plugin path, where each loads if the system GStreamer is new enough: `livesync` and `dav1ddec` from 1.20, WHIP and WHEP from 1.22, `cmafmux` from 1.26. `gstreamer1.0-nice` joins the packages the server docs install, since WebRTC needs it. The bundled GStreamer moves to 1.28.10. Every distribution in the Linux test matrix now proves each element loads from the .deb, the AppImage and the server archive.
 
 ## 0.3.39 (2026-12-17)
 

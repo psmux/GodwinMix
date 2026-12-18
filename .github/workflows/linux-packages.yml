@@ -6,7 +6,7 @@ name: linux packages
 #   * The build runs inside dev/linux-baseline/Dockerfile: Ubuntu 22.04,
 #     glibc 2.35, baseline x86-64, GStreamer 1.28.10 built from source,
 #     with dav1d and the gst-plugins-rs plugins the app uses (rswebrtc,
-#     fmp4, livesync, dav1d) built against it. Built
+#     isobmff, livesync, dav1d) built against it. Built
 #     on a runner's own Ubuntu instead, 0.3.30 needed glibc 2.43 and 0.3.29 a
 #     2013 or newer CPU, and neither started on most Linux machines or any
 #     Raspberry Pi.
@@ -144,8 +144,9 @@ jobs:
       # one dependency, which is what the mixer was compiled against. No
       # distribution packages gst-plugins-rs, so its plugins the mixer uses
       # travel in gstreamer-1.0/, which the mixer adds to GST_PLUGIN_PATH, with
-      # the dav1d library dav1ddec links. rswebrtc needs GStreamer 1.22, so on
-      # 1.20 the WHIP and WHEP plugin elements do not load and the rest do.
+      # the dav1d library dav1ddec links. Each loads where the system's
+      # GStreamer is new enough for it: livesync and dav1ddec on 1.20, the
+      # WHIP and WHEP elements on 1.22, cmafmux on 1.26.
       - name: The server archive
         run: |
           # The tag without its v, or the commit on a branch or a rehearsal.
@@ -156,7 +157,7 @@ jobs:
           cp target/release/godwinmix target/release/gmx "pkg/$name/"
           cp README.md LICENSE godwinmix.example.toml deploy/systemd/godwinmix.service "pkg/$name/"
           mkdir "pkg/$name/gstreamer-1.0"
-          for plugin in rswebrtc rswebrtchttp fmp4 livesync dav1d; do
+          for plugin in rswebrtc rswebrtchttp isobmff livesync dav1d; do
             cp /opt/gst/lib/gstreamer-1.0/libgst$plugin.so "pkg/$name/gstreamer-1.0/"
           done
           cp -L /opt/gst/lib/libdav1d.so.7 "pkg/$name/gstreamer-1.0/"
@@ -315,8 +316,8 @@ jobs:
             gstreamer1.0-plugins-ugly gstreamer1.0-nice
       - name: A minute on air
         run: bash dev/server-on-system-gstreamer.sh pkg/*.tar.gz 60
-      # The archive's own plugins on 1.20: cmafmux, livesync and dav1ddec
-      # load; the WHIP and WHEP ones need 1.22 and are reported.
+      # The archive's own plugins on 1.20: livesync and dav1ddec load; the
+      # WHIP and WHEP ones (1.22) and cmafmux (1.26) are reported.
       - name: WebRTC, CMAF, livesync and dav1d elements
         run: |
           mkdir archive && tar xzf pkg/*.tar.gz -C archive

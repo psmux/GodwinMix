@@ -13,16 +13,18 @@
 #
 # With --archive the system's GStreamer is used, as the server archive does,
 # with the archive's folder added to GST_PLUGIN_PATH the way the mixer adds
-# it. The WHIP and WHEP elements of rswebrtc need GStreamer 1.22, so on an
-# older system they are reported and not required.
+# it. Each Rust plugin needs a minimum GStreamer (livesync 1.20, the WHIP and
+# WHEP elements of rswebrtc 1.22, cmafmux of isobmff 1.26), so on an older
+# system those are reported and not required.
 #
 # Each element is made, not only looked up, with gst-launch: a plugin whose
 # library is missing passes a registry lookup on some systems and fails here.
 set -euo pipefail
 
 CORE="webrtcbin nicesrc nicesink dtlssrtpenc dtlssrtpdec srtpenc srtpdec"
-RUST_WEBRTC="whipclientsink whipserversrc whepclientsrc whepserversink"
-RUST_OTHER="cmafmux livesync dav1ddec"
+# Each Rust element with the oldest GStreamer its plugin loads on.
+RUST="whipclientsink:1.22 whipserversrc:1.22 whepclientsrc:1.22 whepserversink:1.22
+    cmafmux:1.26 livesync:1.20 dav1ddec:1.18"
 
 registry="$(mktemp -d)/registry.bin"
 trap 'rm -rf "$(dirname "$registry")"' EXIT
@@ -35,13 +37,15 @@ if [[ "${1:-}" == "--archive" ]]; then
     launch=gst-launch-1.0
     version="$($inspect --version | sed -n 's/.*GStreamer \([0-9]*\.[0-9]*\).*/\1/p' | head -1)"
     echo "system GStreamer $version, archive plugins in $dir"
-    required="$CORE $RUST_OTHER"
+    required="$CORE"
     optional=""
-    if [[ "$(printf '%s\n1.22\n' "$version" | sort -V | head -1)" == "1.22" ]]; then
-        required="$required $RUST_WEBRTC"
-    else
-        optional="$RUST_WEBRTC"
-    fi
+    for pair in $RUST; do
+        if [[ "$(printf '%s\n%s\n' "$version" "${pair#*:}" | sort -V | head -1)" == "${pair#*:}" ]]; then
+            required="$required ${pair%%:*}"
+        else
+            optional="$optional $pair"
+        fi
+    done
 else
     root="$(cd "${1:?usage: $0 <runtime> | --archive <dir>}" && pwd)"
     export GST_PLUGIN_PATH="$root/lib/gstreamer-1.0"
@@ -51,7 +55,8 @@ else
     inspect="$root/bin/gst-inspect-1.0"
     launch="$root/bin/gst-launch-1.0"
     echo "bundled runtime $root: $("$inspect" --version | sed -n 2p)"
-    required="$CORE $RUST_WEBRTC $RUST_OTHER"
+    required="$CORE"
+    for pair in $RUST; do required="$required ${pair%%:*}"; done
     optional=""
 fi
 
@@ -65,14 +70,14 @@ for element in $required; do
         failed=1
     fi
 done
-for element in $optional; do
-    printf '%-18s' "$element"
-    "$inspect" "$element" >/dev/null 2>&1 && echo ok || echo "not loaded (needs GStreamer 1.22)"
+for pair in $optional; do
+    printf '%-18s' "${pair%%:*}"
+    "$inspect" "${pair%%:*}" >/dev/null 2>&1 && echo ok || echo "not loaded (needs GStreamer ${pair#*:})"
 done
 
 # Then in pipelines that run, where the runtime has an encoder to feed them:
 # fMP4 fragments out of cmafmux behind livesync, and AV1 through dav1ddec.
-if [[ $failed -eq 0 ]] && "$inspect" x264enc >/dev/null 2>&1; then
+if [[ $failed -eq 0 ]] && "$inspect" x264enc >/dev/null 2>&1 && "$inspect" cmafmux >/dev/null 2>&1; then
     "$launch" -q videotestsrc num-buffers=30 ! video/x-raw,width=320,height=240,framerate=30/1 \
         ! livesync ! videoconvert ! x264enc key-int-max=15 ! h264parse \
         ! cmafmux fragment-duration=500000000 ! fakesink \
