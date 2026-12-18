@@ -48,10 +48,14 @@ struct Inner {
     skipped: u64,
 }
 
+/// Asks the encoder behind a hub for a keyframe now.
+type AskKey = Box<dyn Fn() + Send + Sync>;
+
 /// One output's Fast viewers and the frames they are handed.
 #[derive(Default)]
 pub struct Hub {
     inner: Mutex<Inner>,
+    ask_key: Mutex<Option<AskKey>>,
 }
 
 impl Hub {
@@ -116,7 +120,21 @@ impl Hub {
             }
         }
         inner.viewers.push(Viewer { id, tx, waiting });
+        drop(inner);
+        // No keyframe to start from: ask the encoder for one rather than
+        // leave the viewer waiting up to a keyframe interval.
+        if waiting {
+            if let Some(ask) = self.ask_key.lock().as_ref() {
+                ask();
+            }
+        }
         (id, rx)
+    }
+
+    /// How to ask the encoder for a keyframe, for a viewer who joins with
+    /// none kept. An encoder that cannot be asked leaves it unset.
+    pub fn on_no_keyframe(&self, ask: impl Fn() + Send + Sync + 'static) {
+        *self.ask_key.lock() = Some(Box::new(ask));
     }
 
     /// The viewer asked to skip to the next keyframe: it fell behind.

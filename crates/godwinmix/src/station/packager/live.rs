@@ -9,7 +9,10 @@
 //!
 //! The slot keeps the stream's newest headers, so a viewer can be answered
 //! at once, and drops the pipeline once nobody has watched it for
-//! [`LINGER`]. A new header (the encoder changed its settings) drops it too:
+//! [`LINGER`]. While there is no pipeline it also keeps the picture since
+//! the newest keyframe (`Gop`), and hands it to a pipeline it builds, so the
+//! first fast mode viewer draws a picture at once instead of waiting for
+//! the encoder's next keyframe. A new header (the encoder changed its settings) drops it too:
 //! its viewers reconnect to one built for the new stream.
 
 use super::caps::Read;
@@ -42,6 +45,7 @@ struct Heads {
 pub struct Slot {
     id: String,
     heads: Mutex<Heads>,
+    gop: Mutex<super::live_gop::Gop>,
     live: Mutex<Option<Arc<Live>>>,
     looked: Mutex<Instant>,
 }
@@ -49,7 +53,7 @@ pub struct Slot {
 impl Slot {
     pub fn new(id: &str) -> Arc<Slot> {
         let id = id.to_string();
-        Arc::new(Slot { id, heads: Mutex::default(), live: Mutex::default(), looked: Mutex::new(Instant::now()) })
+        Arc::new(Slot { id, heads: Mutex::default(), gop: Mutex::default(), live: Mutex::default(), looked: Mutex::new(Instant::now()) })
     }
 
     /// A header from the feed. Only the first sound track is carried.
@@ -65,6 +69,8 @@ impl Slot {
         }
         *slot = Some(caps.clone());
         drop(heads);
+        // Frames under the old header cannot be decoded under the new one.
+        self.gop.lock().clear();
         let gone = self.live.lock().take();
         drop(gone);
     }
@@ -72,8 +78,17 @@ impl Slot {
     /// A frame from the feed, to the pipeline if there is one.
     pub fn frame(&self, tag: &Tag, read: &Read) {
         let Read::Frame { skip, key, .. } = *read else { return };
+        // The keyframe group's lock first, as in `live`, so no frame falls
+        // between the group a new pipeline is handed and the pipeline.
+        let mut gop = self.gop.lock();
         let live = self.live.lock().clone();
-        let Some(live) = live else { return };
+        let Some(live) = live else {
+            if tag.kind == Kind::Video {
+                gop.keep(&tag.body, skip, key);
+            }
+            return;
+        };
+        drop(gop);
         let Some(body) = tag.body.get(skip..) else { return };
         match tag.kind {
             Kind::Video => live.video(body, key),
@@ -103,6 +118,7 @@ impl Slot {
 
     /// The pipeline, built now if nobody has asked for one yet.
     pub fn live(&self) -> Result<Arc<Live>, String> {
+        let mut gop = self.gop.lock();
         let mut live = self.live.lock();
         if let Some(l) = live.as_ref() {
             return Ok(l.clone());
@@ -114,6 +130,10 @@ impl Slot {
         let params = WhepParams { max_viewers: MAX_VIEWERS, ..WhepParams::default() };
         let made = Live::start(&self.id, video, heads.audio.as_ref(), params, NO_KEY.into()).map_err(|e| format!("{e:#}"))?;
         let made = Arc::new(made);
+        // The picture since the newest keyframe, so a decoder can start now.
+        for (body, key) in gop.take() {
+            made.video(&body, key);
+        }
         *live = Some(made.clone());
         Ok(made)
     }

@@ -45,7 +45,15 @@ pub fn taps(pipeline: &gst::Pipeline, encoding: &str, video: &gst::Element, audi
     if encoding != "H264" {
         return Ok(());
     }
-    tap(pipeline, video, hub, VIDEO, &format!("{name}-v"))?;
+    let sink = tap(pipeline, video, hub, VIDEO, &format!("{name}-v"))?;
+    // Up the tee to the encoder, as a WebRTC viewer's PLI goes. A stream
+    // that arrives encoded ends at its appsrc, which ignores it.
+    let weak = sink.downgrade();
+    hub.on_no_keyframe(move || {
+        if let Some(sink) = weak.upgrade() {
+            sink.send_event(gstreamer_video::UpstreamForceKeyUnitEvent::builder().all_headers(true).build());
+        }
+    });
     if let Some(a) = audio {
         tap(pipeline, a, hub, AUDIO, &format!("{name}-a"))?;
     }

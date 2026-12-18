@@ -55,6 +55,22 @@ fn a_viewer_joining_before_any_keyframe_waits_for_one() {
 }
 
 #[test]
+fn a_viewer_joining_with_no_keyframe_kept_asks_the_encoder_for_one() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let hub = Hub::new();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let a = asked.clone();
+    hub.on_no_keyframe(move || {
+        a.fetch_add(1, Ordering::SeqCst);
+    });
+    let _first = hub.join();
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    hub.push(video(true, 1));
+    let _second = hub.join();
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "a kept keyframe needs no asking");
+}
+
+#[test]
 fn a_viewer_that_asks_to_skip_gets_the_next_keyframe_and_nothing_before() {
     let hub = Hub::new();
     hub.push(video(true, 1));

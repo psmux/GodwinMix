@@ -6,7 +6,8 @@
 // on the server's clock, that frame was made.
 //
 // The answer is on window.gmxBench: samples (ms), and summary() with the
-// median and 95th percentile, for dev/latency/run.mjs to collect.
+// median and 95th percentile, and first(), the time to first picture, for
+// dev/latency/run.mjs to collect.
 
 import { median, quantile } from "./clock.js";
 
@@ -80,8 +81,11 @@ export function startBench(video, offset) {
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
   state.summary = (way, since = 0) => {
     const ms = samples.filter((s) => (!way || s.way === way) && s.at >= since).map((s) => s.ms);
-    return { way, count: ms.length, median_ms: median(ms), p95_ms: quantile(ms, 0.95), min_ms: Math.min(...ms), max_ms: Math.max(...ms) };
+    return { way, count: ms.length, median_ms: median(ms), p95_ms: quantile(ms, 0.95), min_ms: Math.min(...ms), max_ms: Math.max(...ms), first_ms: state.first() };
   };
+  // Time to first picture: from the page's navigation to the first frame
+  // whose clock could be read, which is the first the viewer saw.
+  state.first = () => (samples.length ? Math.round(samples[0].at - performance.timeOrigin) : null);
   window.gmxBench = state;
   return state;
 }
