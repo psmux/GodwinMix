@@ -40,6 +40,11 @@ about the other two.
   waits for the next keyframe, an HLS segment can only start on one, and
   LL-HLS with one second segments needs them that often. Fast mode starts a
   viewer on the newest keyframe it already has, so it does not wait.
+  A station passes a channel's video through as the encoder made it, so the
+  interval is the encoder's to set, not the channel's. A show made in the
+  mixer sets its own with `program.keyframe_interval_secs` (Settings,
+  Program, Keyframe interval): 1 to 10 s, 2 by default, 1 for the least
+  delay.
 * **Segment and part length.** For LL-HLS, `segment_ms=1000&part_ms=100`
   for the least delay (about 0.65 s), or `part_ms=200` for half the requests
   per viewer (about 0.9 s). Parts may be 100 to 333 ms and at most half a

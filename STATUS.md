@@ -1,5 +1,52 @@
 # Where GodwinMix stands
 
+## Low latency watching, 2026-12-18
+
+**Built, on `feat/low-latency-delivery`.** A channel's watch page plays four
+ways and picks the fastest that works: Fast (encoded frames over a WebSocket,
+WebCodecs, an AudioWorklet), WebRTC (WHEP), LL-HLS and HLS. The picker,
+`?mode=`, the remembered pick and the fallback are in `ui/watch/`; the
+server side is `whep/fast` and `whep/live` in the core, the packager's
+`live` slot and the station's `/whep/channel/...` and `/fast/channel/...`
+routes, admitted with the link's HLS key. A link's address chooses its ways
+(`ways=`) and part length (`part_ms=`). How to set it up:
+`docs/how-to/choose-a-delivery-way.md`.
+
+**Measured,** glass to glass with a clock painted into the picture
+(`dev/latency/`), 60 s per way, a debug build, 720p30 with a keyframe a
+second. Median and p95 in ms:
+
+| Way | Loopback | LAN, second machine |
+|---|---|---|
+| Fast | 54.5 / 61.5 | 57.3 / 66.3, again 60.0 / 68.0 |
+| WebRTC | 69.7 / 80.7 | 67.4 / 76.2, again 57.6 / 74.2 |
+| LL-HLS, 200 ms parts | 905 / 907 | 880 / 889 |
+| LL-HLS, 100 ms parts (shipped hold back 0.45 s) | 410 / 420 at 0.3 s | 644 / 660 |
+| HLS, 1 s segments | 3130 / 3137 | 3125 / 3126, again 2878 / 2879 |
+
+Every target (Fast under 120, WebRTC under 200, LL-HLS under 1500) held.
+LL-HLS at a 0.3 s hold back stalled once across the LAN (p95 1821), so the
+page holds back 0.45 s at least. Why each way costs what it does:
+`docs/explanation/delivery-latency.md`.
+
+**Found on the way.** With NACK on, webrtcbin answered with
+`a=ssrc-group:FID 0 <rtx>`: the payloader's SSRC was not known yet, and
+Chrome decoded every frame into a stream no track showed (`readyState` 0).
+Each viewer's payloader now gets a random SSRC that the codec preferences
+name too.
+
+**Tests.** `cargo test -p godwinmix --lib --examples`: 597 passed (the ways
+and the clock source among them). `cargo test -p godwinmix-core --lib`: 1391
+passed, 2 failed: an RTSP replug test passed when run again alone, and
+`replay::tests::real::a_real_angle_holds_whole_seconds_of_its_source`
+fails the same way on the base commit 4dfb99e5, so it is not this branch's.
+The ui harness: 1135 passed, 0 failed, 13 of them the watch page's ways.
+
+**Open.** The fast mode needs HTTPS for WebCodecs on any address but
+`localhost`; on plain http the page plays WebRTC. WebTransport is not built.
+No release build or lossy Wi-Fi was measured. A new WebRTC viewer waits up to
+a keyframe interval for its first picture.
+
 ## An intermittent heap corruption on Windows, 2026-10-29
 
 **Found, 2026-10-30.** With Windows Error Reporting set to keep full dumps
