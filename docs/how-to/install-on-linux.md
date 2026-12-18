@@ -160,7 +160,7 @@ it. Full instructions are in
 ```sh
 sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
   gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-tools \
-  gstreamer1.0-nice
+  gstreamer1.0-nice ca-certificates
 tar xzf godwinmix-0.2.0-x86_64-unknown-linux-gnu.tar.gz
 cd godwinmix-0.2.0-x86_64-unknown-linux-gnu
 ./godwinmix          # writes godwinmix.toml here on the first run
@@ -168,7 +168,8 @@ cd godwinmix-0.2.0-x86_64-unknown-linux-gnu
 ```
 
 `gstreamer1.0-nice` is what WebRTC (the WHEP output, phone cameras, guests)
-connects with. No distribution packages the GStreamer plugins written in Rust,
+connects with, and the WHIP and WHEP elements read the system's
+`ca-certificates` when they are created. No distribution packages the GStreamer plugins written in Rust,
 so the archive carries the ones the mixer uses in a `gstreamer-1.0` folder
 beside the binary: the WHIP and WHEP elements, `cmafmux` for LL-HLS,
 `livesync` and `dav1ddec`. Keep that folder next to `godwinmix` and the mixer
