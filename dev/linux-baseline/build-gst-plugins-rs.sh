@@ -21,7 +21,7 @@
 #       rswebrtc     (needs GStreamer 1.22) whipclientsink, whipserversrc, whepclientsrc and
 #                    whepserversink. Only the WHIP and WHEP signallers, with
 #                    rustls on ring: no AWS, LiveKit, Janus or web server.
-#       rswebrtchttp whipsink and whepsrc, the older pair the WHIP plugin
+#       webrtchttp   whipsink and whepsrc, the older pair the WHIP plugin
 #                    falls back to.
 #       isobmff      cmafmux, isofmp4mux and the rest of the MP4 muxers
 #                    (the fmp4 plugin of older releases). Needs 1.26.
@@ -82,7 +82,7 @@ build -p gst-plugin-isobmff
 build -p gst-plugin-livesync
 build -p gst-plugin-dav1d
 
-for name in rswebrtc rswebrtchttp isobmff livesync dav1d; do
+for name in rswebrtc webrtchttp isobmff livesync dav1d; do
     so="$CARGO_TARGET_DIR/release/libgst$name.so"
     [[ -f "$so" ]] || { echo "the build made no $so" >&2; exit 1; }
     install -m 0755 "$so" "$PREFIX/lib/gstreamer-1.0/"

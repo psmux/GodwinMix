@@ -157,7 +157,7 @@ jobs:
           cp target/release/godwinmix target/release/gmx "pkg/$name/"
           cp README.md LICENSE godwinmix.example.toml deploy/systemd/godwinmix.service "pkg/$name/"
           mkdir "pkg/$name/gstreamer-1.0"
-          for plugin in rswebrtc rswebrtchttp isobmff livesync dav1d; do
+          for plugin in rswebrtc webrtchttp isobmff livesync dav1d; do
             cp /opt/gst/lib/gstreamer-1.0/libgst$plugin.so "pkg/$name/gstreamer-1.0/"
           done
           cp -L /opt/gst/lib/libdav1d.so.7 "pkg/$name/gstreamer-1.0/"
