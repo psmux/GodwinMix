@@ -56,6 +56,13 @@ pub fn prefer(bin: &gst::Element, index: usize, offer: &str, b: &Branch<'_>) {
         return;
     };
     transceiver.set_property("direction", gst_webrtc::WebRTCRTPTransceiverDirection::Sendonly);
+    // A lost video packet is sent again when the viewer asks (NACK), which
+    // costs one round trip instead of a broken picture until the next
+    // keyframe. The viewer's PLI and FIR come back up the payloader as a
+    // force key unit event, which the encoder answers.
+    if b.media == "video" {
+        transceiver.set_property("do-nack", true);
+    }
     let fmtp = sdp::formats(offer, b.media).into_iter().find(|f| f.pt == b.pt).map(|f| f.fmtp).unwrap_or_default();
     let rate = if b.media == "audio" { 48_000 } else { 90_000 };
     let mut caps = gst::Caps::builder("application/x-rtp")
