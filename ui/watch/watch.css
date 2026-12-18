@@ -28,3 +28,7 @@ html, body { margin: 0; height: 100%; background: var(--watch-bg); color: var(--
   font-weight: 600;
 }
 .watch-link:hover, .watch-link:focus-visible { filter: brightness(1.1); outline: 2px solid var(--watch-fg); outline-offset: 2px; }
+.watch-stage canvas.watch-canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; object-fit: contain; }
+.watch-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; font-size: 14px; }
+.watch-way select { margin-left: 6px; background: #111; color: var(--watch-fg); border: 1px solid #444; border-radius: 6px; padding: 4px 8px; font: inherit; }
+.watch-behind { margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.8; }

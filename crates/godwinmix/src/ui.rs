@@ -97,6 +97,13 @@ const ASSETS: &[(&str, &str)] = &[
     ("watch/watch.css", include_str!("../../../ui/watch/watch.css")),
     ("watch/page.js", include_str!("../../../ui/watch/page.js")),
     ("watch/links.js", include_str!("../../../ui/watch/links.js")),
+    ("watch/ways.js", include_str!("../../../ui/watch/ways.js")),
+    ("watch/clock.js", include_str!("../../../ui/watch/clock.js")),
+    ("watch/play-hls.js", include_str!("../../../ui/watch/play-hls.js")),
+    ("watch/play-webrtc.js", include_str!("../../../ui/watch/play-webrtc.js")),
+    ("watch/play-fast.js", include_str!("../../../ui/watch/play-fast.js")),
+    ("watch/fast-audio.js", include_str!("../../../ui/watch/fast-audio.js")),
+    ("watch/bench.js", include_str!("../../../ui/watch/bench.js")),
     ("prompter/prompter.css", include_str!("../../../ui/prompter/prompter.css")),
     ("prompter/page.js", include_str!("../../../ui/prompter/page.js")),
     ("prompter/clock.js", include_str!("../../../ui/prompter/clock.js")),
@@ -1644,6 +1651,10 @@ mod tests {
         reachable.extend(closure_of("prompter/page.js"));
         // The viewer page: /watch/ loads page.js itself.
         reachable.extend(closure_of("watch/page.js"));
+        // Each way's player and the measurement are fetched when first used.
+        for entry in ["watch/play-fast.js", "watch/play-webrtc.js", "watch/play-hls.js", "watch/bench.js", "watch/fast-audio.js"] {
+            reachable.extend(closure_of(entry));
+        }
         reachable.extend(closure_of("panels/prompter/panel.js"));
         // PTZ cameras and ATEM switchers: Sources fetches the tiles' part
         // after it draws, the camera button and Camera on a tile's menu fetch
@@ -1987,7 +1998,7 @@ mod tests {
         assert!(!build_id().contains("__GMX_BUILD__"));
         // The paths the worker must never answer for. The DOM tests check the
         // function; this keeps the list from losing one quietly.
-        for path in ["/api", "/rpc", "/ws", "/mjpeg", "/pcm", "/opus", "/whep", "/whip", "/hls", "/metrics", "/plugins"] {
+        for path in ["/api", "/rpc", "/ws", "/mjpeg", "/pcm", "/opus", "/whep", "/whip", "/fast", "/hls", "/metrics", "/plugins"] {
             assert!(source.contains(&format!("\"{path}\"")), "the service worker's NEVER list has no {path}");
         }
     }
