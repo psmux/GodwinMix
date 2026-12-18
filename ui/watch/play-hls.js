@@ -21,12 +21,14 @@ function loadHls() {
 export function hlsConfig(low, partMs) {
   if (!low) return { lowLatencyMode: false, backBufferLength: 30 };
   const part = Math.max(100, partMs || 333) / 1000;
-  const sync = Math.max(0.5, part * 3);
+  // Three parts, and never under 0.45 s: at 0.3 s one late part over a LAN
+  // stalled playback and left it two seconds behind for most of a minute.
+  const sync = Math.max(0.45, part * 3);
   return {
     lowLatencyMode: true,
     liveSyncDuration: sync,
-    liveMaxLatencyDuration: sync + 2,
-    maxLiveSyncPlaybackRate: 1.15,
+    liveMaxLatencyDuration: sync + 1.5,
+    maxLiveSyncPlaybackRate: 1.3,
     backBufferLength: 4,
     maxBufferLength: 4,
   };

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.40 (unreleased)
+
+A channel's watch page now plays the fastest way the browser and the link allow, and viewers can pick another: Fast, WebRTC, LL-HLS or HLS. Measured glass to glass on a wired LAN: Fast 57 ms, WebRTC 67 ms, LL-HLS 0.64 s with 100 ms parts, HLS 3.1 s (`docs/explanation/delivery-latency.md`).
+
+* The watch page has a way picker under the player (Auto, Fast, WebRTC, LL-HLS, HLS), remembered in the browser, and `?mode=` on the link for embeds. Auto tries the fastest first; a way that fails (WebRTC refused, ICE finds no path, a codec the browser lacks, no WebCodecs) hands over to the next slower one by itself. Beside the picker the page shows how far behind the server's clock the picture is.
+* A channel's watch link answers WHEP at `/whep/channel/<channel>/<link>` and the new fast mode at `/fast/channel/<channel>/<link>`, with the same key as its HLS. Nothing is encoded again for either: the encoder's own picture, and Opus made once for every viewer. The pipeline that does it is built when the first such viewer arrives and taken down a minute after the last leaves.
+* The fast mode: encoded frames over a WebSocket, decoded with WebCodecs and drawn as they arrive, the sound through an AudioWorklet with a 30 ms ring. A viewer starts on the newest keyframe and skips to the next one if it falls half a second behind. A `whep/output` offers it too, at `/fast/<output>`.
+* The operator picks the ways a link offers on its address (`hls://?ways=webrtc,llhls,hls`); a way left out is refused at the server too. A link offering LL-HLS gets parts (333 ms unless `part_ms` says otherwise, 100 to 333 allowed).
+* WebRTC is tuned for delay: the page holds the receivers to no added delay (`jitterBufferTarget`, `playoutDelayHint`), lost video packets are sent again on NACK, and each viewer's payloader is given its SSRC before the answer is made. Without that, the answer grouped the retransmissions with SSRC 0 and Chrome decoded every frame into a stream no track showed.
+* Opus for WebRTC and the fast mode is cut in 10 ms frames instead of 20.
+* `dev/latency/` measures it: a station with a channel fed by a clock source that paints the time into each frame, and a runner that records each way in Chrome for a minute.
+* The watch page's players load only when their way is first used; the eager part of the page grew by the picker and the way logic (`ways.js`, `clock.js`, about 4 kB).
+
 ## 0.3.39 (2026-12-17)
 
 Panels can now be moved, maximised, made full screen and popped out into their own window. Plugin panels such as Playout get all of it too.

@@ -7,7 +7,7 @@ the fastest one the browser and the link allow, and a viewer can pick another.
 |---|---|---|---|
 | Fast | about 0.05 to 0.1 s | one WebSocket and one copy of each frame per viewer, no encoding | Chrome, Edge and Firefox with WebCodecs |
 | WebRTC | about 0.07 to 0.15 s | an encrypted session per viewer, 50 at most per link | every current browser |
-| LL-HLS | about 0.4 to 1 s | plain HTTP, cached like any file | every current browser, CDNs |
+| LL-HLS | about 0.65 s with 100 ms parts, 0.9 s with 200 ms | plain HTTP, cached like any file | every current browser, CDNs |
 | HLS | about 3 s | plain HTTP | everything |
 
 `docs/explanation/delivery-latency.md` has the measured numbers and what
@@ -40,9 +40,12 @@ about the other two.
   waits for the next keyframe, an HLS segment can only start on one, and
   LL-HLS with one second segments needs them that often. Fast mode starts a
   viewer on the newest keyframe it already has, so it does not wait.
-* **Segment and part length.** For LL-HLS, `segment_ms=1000&part_ms=200`.
-  Parts may be 100 to 333 ms and at most half a segment. A link that offers
-  LL-HLS and names no part length gets 333 ms.
+* **Segment and part length.** For LL-HLS, `segment_ms=1000&part_ms=100`
+  for the least delay (about 0.65 s), or `part_ms=200` for half the requests
+  per viewer (about 0.9 s). Parts may be 100 to 333 ms and at most half a
+  segment. A link that offers LL-HLS and names no part length gets 333 ms.
+  The watch page holds hls.js three parts behind the live edge, 0.45 s at
+  least.
 * **No B frames** at the encoder. GodwinMix's own encoders never make them;
   check OBS's x264 options (`bframes=0`) or use a hardware encoder's low
   latency preset.
@@ -85,6 +88,12 @@ online again) it starts over from your pick, as it does when you pick again.
 
 In Fast mode the sound starts on the first click on the picture, because
 browsers keep a page silent until it is touched.
+
+Fast needs the page served over HTTPS (or opened on the station's own
+machine as `localhost`): browsers give WebCodecs and AudioWorklet to secure
+pages only. On plain `http://` from another machine Auto skips Fast and plays
+WebRTC. Put the station behind a reverse proxy with a certificate
+(`docs/how-to/reverse-proxy.md`) to offer Fast to everyone.
 
 ### For an embed
 

@@ -79,6 +79,15 @@ try {
     console.log(JSON.stringify(line));
   }
 } finally {
+  // Browser.close takes every child process with it; a kill of the first
+  // process leaves the renderers running.
+  try {
+    const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+    const b = new WebSocket(v.webSocketDebuggerUrl);
+    await new Promise((ok) => { b.onopen = ok; b.onerror = ok; });
+    b.send(JSON.stringify({ id: 1, method: "Browser.close" }));
+    await sleep(1500);
+  } catch { /* already gone */ }
   cdp.close();
   browser.kill();
   await sleep(1000);

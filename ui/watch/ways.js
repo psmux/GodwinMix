@@ -60,7 +60,10 @@ export function remember(storage, pick) {
 
 /** "0.18 s behind", or "" when there is no figure yet. */
 export function behindText(seconds) {
-  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  if (!Number.isFinite(seconds) || seconds < -0.05) return "";
+  // A few ms below zero is the two clocks' disagreement, not a picture from
+  // the future.
+  seconds = Math.max(0, seconds);
   if (seconds < 10) return `${seconds.toFixed(2)} s behind`;
   return `${Math.round(seconds)} s behind`;
 }

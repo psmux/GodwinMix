@@ -56,6 +56,7 @@ export async function watchWayTests(test, eq, ok) {
     eq(ways.behindText(12.4), "12 s behind");
     eq(ways.behindText(NaN), "");
     eq(ways.behindText(-1), "");
+    eq(ways.behindText(-0.004), "0.00 s behind", "the clocks disagreeing by a few ms");
     ok(ways.leftBecause("webrtc", "ICE failed").startsWith("WebRTC did not play here (ICE failed)"));
   });
 
@@ -90,6 +91,7 @@ export async function watchWayTests(test, eq, ok) {
     eq([low.lowLatencyMode, low.liveSyncDuration], [true, 0.6]);
     ok(low.liveMaxLatencyDuration > low.liveSyncDuration);
     eq(hlsConfig(true, 0).liveSyncDuration, 0.999);
+    eq(hlsConfig(true, 100).liveSyncDuration, 0.45, "never under 0.45 s: tighter stalled across a LAN");
     eq(hlsConfig(false, 200).lowLatencyMode, false);
   });
 
