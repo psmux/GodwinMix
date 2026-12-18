@@ -29,7 +29,13 @@ pub fn merge(p: &Platform, server: &str, asked: Option<&[String]>, part_ms: Opti
         }
         set(&mut pairs, "part_ms", (ms != 0).then(|| ms.to_string()));
     }
-    let segment = ways::spec(&address(&pairs)).params.segment_ms;
+    // Off the address itself: one whose part does not fit reads back as
+    // the defaults, which would hide the very thing being checked.
+    let segment = pairs
+        .iter()
+        .find(|(k, _)| k == "segment_ms")
+        .and_then(|(_, v)| v.parse().ok())
+        .unwrap_or(godwinmix_core::hls::HlsParams::default().segment_ms);
     if let Some(ms) = part_ms.filter(|ms| *ms != 0 && *ms > segment / 2) {
         let msg = format!("A part of {ms} ms is more than half this link's {segment} ms segments. Send {} or less.", segment / 2);
         return Err(RpcError::invalid_params(msg).with("field", "part_ms").with("max", segment / 2));
