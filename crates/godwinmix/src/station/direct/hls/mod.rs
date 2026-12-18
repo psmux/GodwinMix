@@ -18,6 +18,8 @@ pub mod channel;
 mod channel_serve;
 mod child;
 pub mod edit;
+mod channel_live;
+pub mod ways;
 pub mod facade;
 mod keep;
 mod serve;
@@ -27,6 +29,7 @@ mod wants;
 pub use edit::check_sound;
 pub use serve::router;
 pub use channel_serve::router as channel_router;
+pub use channel_live::router as channel_live_router;
 
 use crate::station::packager::wire::{Report, Want};
 use crate::station::state::Station;

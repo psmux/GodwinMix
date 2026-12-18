@@ -41,6 +41,7 @@ const LONGEST_RETRY: Duration = Duration::from_secs(16);
 
 pub struct Packager {
     pub stream: Arc<Stream>,
+    pub live: Arc<super::live::Slot>,
     pub board: Arc<Board>,
     stop: Arc<AtomicBool>,
 }
@@ -59,16 +60,17 @@ impl Packager {
     /// With no source yet it runs nothing, waits, and says why.
     pub fn start(stream: Arc<Stream>, source: Option<Source>, why_not: Option<String>, named: Vec<Sound>, rungs: Vec<Rung>, sound: impl Fn(bool, &str) -> String + Send + 'static) -> Packager {
         let (stop, board) = (Arc::new(AtomicBool::new(false)), Arc::new(Board::default()));
+        let live = super::live::Slot::new(&stream.id);
         let Some(src) = source else {
             board.set(S::Waiting, why_not);
-            return Packager { stream, board, stop };
+            return Packager { stream, live, board, stop };
         };
         let zero = Arc::new(Zero::default());
         let ids: Vec<String> = rungs.iter().map(|r| r.id.clone()).collect();
-        let (st, b, s, z) = (stream.clone(), board.clone(), stop.clone(), zero.clone());
+        let (st, b, s, z, l) = (stream.clone(), board.clone(), stop.clone(), zero.clone(), live.clone());
         let name = format!("gmx-hls-{}", stream.id);
         let ran = std::thread::Builder::new().name(name).spawn(move || {
-            let shared = Shared { named: &named, rungs: &ids, zero: &z };
+            let shared = Shared { named: &named, rungs: &ids, zero: &z, live: &l };
             run(&src, &st, &b, &s, &shared, &sound)
         });
         if let Err(e) = ran {
@@ -81,7 +83,7 @@ impl Packager {
                 tracing::warn!(error = %e, "no thread for a ladder's rung; the master goes without it");
             }
         }
-        Packager { stream, board, stop }
+        Packager { stream, live, board, stop }
     }
 
     pub fn stop(&self) {
