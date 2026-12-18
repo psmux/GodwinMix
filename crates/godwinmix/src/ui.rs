@@ -642,6 +642,7 @@ const DEV_ASSETS: &[(&str, &str)] = &[
     ("test/headend-stub.js", include_str!("../../../ui/test/headend-stub.js")),
     ("test/index.html", include_str!("../../../ui/test/index.html")),
     ("test/run.js", include_str!("../../../ui/test/run.js")),
+    ("test/watch-ways.js", include_str!("../../../ui/test/watch-ways.js")),
     ("test/store.js", include_str!("../../../ui/test/store.js")),
     ("test/store-media.js", include_str!("../../../ui/test/store-media.js")),
     ("test/store-run.js", include_str!("../../../ui/test/store-run.js")),
