@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.40 (unreleased)
+## 0.3.40 (2026-12-18)
 
 A channel's watch page now plays the fastest way the browser and the link allow, and viewers can pick another: Fast, WebRTC, LL-HLS or HLS. Measured glass to glass on a wired LAN: Fast 57 ms, WebRTC 67 ms, LL-HLS 0.64 s with 100 ms parts, HLS 3.1 s (`docs/explanation/delivery-latency.md`).
 
