@@ -23,7 +23,7 @@ export function hlsConfig(low, partMs) {
   const part = Math.max(100, partMs || 333) / 1000;
   // Three parts, and never under 0.45 s: at 0.3 s one late part over a LAN
   // stalled playback and left it two seconds behind for most of a minute.
-  const sync = Math.max(0.45, part * 3);
+  const sync = Math.round(Math.max(0.45, part * 3) * 1000) / 1000;
   return {
     lowLatencyMode: true,
     liveSyncDuration: sync,
