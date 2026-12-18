@@ -29,6 +29,10 @@ const flags = [
   `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--autoplay-policy=no-user-gesture-required",
   "--no-first-run", "--no-default-browser-check", "--disable-background-timer-throttling",
   "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--window-size=1400,1000",
+  // Real host addresses in the offer instead of mDNS names: the server can
+  // then send its own ICE checks first, which opens a firewall that would
+  // otherwise turn the browser's away.
+  "--disable-features=WebRtcHideLocalIpsWithMdns",
 ];
 if (!args.includes("--headed")) flags.push("--headless=new");
 const browser = spawn(chrome, [...flags, "about:blank"], { stdio: "ignore" });
