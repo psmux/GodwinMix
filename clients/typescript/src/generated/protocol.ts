@@ -982,6 +982,7 @@ export interface Destination {
   state: DestinationState;
   stream: string;
   uri_host: string;
+  watch?: WatchWays | null;
 }
 
 /** Copied as it arrives, or converted. */
@@ -3828,9 +3829,11 @@ export interface SetDestinationRequest {
   id: string;
   key?: string | null;
   label?: string | null;
+  part_ms?: number | null;
   rendition?: RenditionChoice | null;
   server?: string | null;
   stream?: string | null;
+  ways?: string[] | null;
 }
 
 /** `filter.set`. */
@@ -4401,6 +4404,7 @@ export interface StreamVideo {
   fps: number;
   height: number;
   kbps: number;
+  keyframe_ms?: number | null;
   width: number;
 }
 
@@ -4926,6 +4930,13 @@ export interface VitalsConfig {
   silence_secs?: number;
   stall_secs?: number;
   window_secs?: number;
+}
+
+/** The ways a watch link offers, read off its address. */
+export interface WatchWays {
+  part_ms: number;
+  segment_ms: number;
+  ways: string[];
 }
 
 /** Where an item sits on the canvas when it is placed. */

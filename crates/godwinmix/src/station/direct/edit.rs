@@ -125,6 +125,7 @@ pub fn set(list: &mut [StoredDestination], req: &ShowOutputSetRequest) -> Result
             stream: None,
             enabled: req.enabled,
             rendition: req.rendition.clone(),
+            ..Default::default()
         };
         return rules::set(std::slice::from_mut(d), &asked).map_err(|e| e.with("show", req.id.clone()));
     }

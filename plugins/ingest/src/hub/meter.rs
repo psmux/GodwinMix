@@ -48,6 +48,7 @@ pub struct Meter {
     tracks: super::tracks::Tracks,
     /// What an MPEG-2 sequence says of its scan: `Some(true)` interlaced.
     interlaced: Option<bool>,
+    keys: super::keyint::KeyInterval,
 }
 
 impl Meter {
@@ -76,6 +77,7 @@ impl Meter {
             total_bytes: 0,
             tracks: Default::default(),
             interlaced: None,
+            keys: Default::default(),
         }
     }
 
@@ -120,6 +122,7 @@ impl Meter {
                     news = self.video.as_ref() != Some(&read) || self.declared_fps != Some(fps);
                     (self.video, self.declared_fps, self.interlaced) = (Some(read), Some(fps), Some(!progressive));
                 }
+                news |= self.keys.frame(tag.timestamp_ms, tag.keyframe);
             }
             TagKind::Audio => {
                 self.audio_bytes += len;
@@ -219,6 +222,9 @@ impl Meter {
             }
             if let Some(i) = self.interlaced {
                 video["interlaced"] = json!(i);
+            }
+            if let Some(ms) = self.keys.ms() {
+                video["keyframe_ms"] = json!(ms);
             }
             video
         });

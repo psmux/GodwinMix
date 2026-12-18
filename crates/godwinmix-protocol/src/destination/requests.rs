@@ -62,6 +62,15 @@ pub struct SetDestinationRequest {
     #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<RenditionChoice>")]
     pub rendition: Option<Option<RenditionChoice>>,
+    /// For a watch link: the ways it offers viewers, any of `fast`,
+    /// `webrtc`, `llhls` and `hls`. `hls` is always offered. The other
+    /// settings on the link's address stay as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ways: Option<Vec<String>>,
+    /// For a watch link: the LL-HLS part length, 100 to 333 ms and at most
+    /// half a segment. 0 takes parts off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_ms: Option<u32>,
 }
 
 /// A field that is there, even as `null`, is `Some`; one left out is `None`.

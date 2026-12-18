@@ -62,6 +62,16 @@ pub fn answer(server: &str, rtc: bool) -> Value {
     })
 }
 
+/// What a channel's destination view says of a watch link's ways.
+pub fn view(server: &str) -> godwinmix_protocol::destination::WatchWays {
+    let s = spec(server);
+    godwinmix_protocol::destination::WatchWays {
+        ways: parse(server).into_iter().map(str::to_string).collect(),
+        segment_ms: s.params.segment_ms,
+        part_ms: s.params.part_ms,
+    }
+}
+
 /// The address of a channel's watch link, if it has that link switched on.
 pub fn server_of(st: &Station, channel: &str, destination: &str) -> Option<String> {
     let channels = st.channels.get()?;

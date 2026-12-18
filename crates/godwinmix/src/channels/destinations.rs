@@ -161,6 +161,7 @@ impl Channels {
                     refused,
                     playback,
                     params: None,
+                    watch: (d.platform == local::HLS).then(|| crate::station::direct::hls::ways::view(kept.map_or("", |k| k.server.as_str()))),
                 }
             })
             .collect()

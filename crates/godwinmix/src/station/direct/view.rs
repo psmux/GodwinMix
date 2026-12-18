@@ -39,6 +39,7 @@ impl super::Direct {
                     refused: None,
                     playback: None,
                     params: None,
+                    watch: None,
                 };
                 if let Some((live, playback)) = self.hls.view(id, &d.id).filter(|_| d.enabled && !r.compositing) {
                     (view.live, view.playback) = (live, Some(playback));

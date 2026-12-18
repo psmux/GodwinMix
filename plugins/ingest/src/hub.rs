@@ -21,6 +21,7 @@
 //! timelines together.
 
 mod ends;
+mod keyint;
 mod meter;
 mod queue;
 mod takeover;

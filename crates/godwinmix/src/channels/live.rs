@@ -135,6 +135,7 @@ fn video(v: &Value) -> Option<StreamVideo> {
         height: number(v, "height") as u32,
         fps: v.get("fps").and_then(Value::as_f64).unwrap_or(0.0),
         kbps: number(v, "kbps") as u32,
+        keyframe_ms: v.get("keyframe_ms").and_then(Value::as_u64).map(|m| m as u32),
     })
 }
 

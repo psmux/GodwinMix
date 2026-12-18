@@ -207,8 +207,18 @@ const METHODS = {
     else if (p.server && d.server) d.server = shown(p.server, "k").server;
     if (p.label !== undefined) d.label = p.label;
     if (p.stream !== undefined) d.stream = p.stream;
+    // A watch link's ways, as the core reads them back off its address.
+    if (p.ways !== undefined || p.part_ms !== undefined) {
+      const was = d.watch || { ways: ["fast", "webrtc", "llhls", "hls"], segment_ms: 2000, part_ms: 333 };
+      const ways = p.ways ? ["fast", "webrtc", "llhls", "hls"].filter((w) => w === "hls" || p.ways.includes(w)) : was.ways;
+      d.watch = { ways, segment_ms: was.segment_ms, part_ms: p.part_ms ?? was.part_ms };
+    }
     this.changed(c.id);
     return c;
+  },
+  // Only what the Channels panel reads: whether this build has WebRTC.
+  "core.info"() {
+    return { features: this.features || ["whep"] };
   },
   "channel.destination.remove"(p) {
     const c = this.channel(p.id);

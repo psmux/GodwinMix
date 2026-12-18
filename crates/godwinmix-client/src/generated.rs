@@ -1861,6 +1861,11 @@ pub struct Destination {
     pub stream: String,
     /// The scheme, host and port, and nothing that could carry a key.
     pub uri_host: String,
+    /// For a channel's watch link: the ways its address offers viewers and
+    /// the numbers LL-HLS runs on. Change them with `channel.destination.set`
+    /// `ways` and `part_ms`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub watch: Option<WatchWays>,
 }
 
 /// Copied as it arrives, or converted.
@@ -6888,6 +6893,10 @@ pub struct SetDestinationRequest {
     pub key: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// For a watch link: the LL-HLS part length, 100 to 333 ms and at most
+    /// half a segment. 0 takes parts off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part_ms: Option<u32>,
     /// A new rendition. Left out keeps the one it has; `null` or
     /// `{"preset": "copy"}` goes back to sending the stream as it arrives.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -6896,6 +6905,11 @@ pub struct SetDestinationRequest {
     pub server: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stream: Option<String>,
+    /// For a watch link: the ways it offers viewers, any of `fast`,
+    /// `webrtc`, `llhls` and `hls`. `hls` is always offered. The other
+    /// settings on the link's address stay as they are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ways: Option<Vec<String>>,
 }
 
 /// `filter.set`.
@@ -7934,6 +7948,11 @@ pub struct StreamVideo {
     pub fps: f64,
     pub height: u32,
     pub kbps: u32,
+    /// How far apart the encoder's keyframes are, the longest of the last
+    /// few gaps, once two have arrived. A new WebRTC viewer and an HLS
+    /// segment wait for the next keyframe, so 1000 is best for low delay.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keyframe_ms: Option<u32>,
     pub width: u32,
 }
 
@@ -8918,6 +8937,21 @@ pub struct VitalsConfig {
     /// The window the two counters are judged over.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window_secs: Option<f64>,
+}
+
+/// The ways a watch link offers, read off its address.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WatchWays {
+    /// The length of an LL-HLS part, 0 for none.
+    pub part_ms: u32,
+    /// The length segments are cut to.
+    pub segment_ms: u32,
+    /// `fast`, `webrtc`, `llhls` and `hls`, fastest first, as the address
+    /// names them. `hls` is always there. A build without WebRTC elements
+    /// leaves `fast` and `webrtc` off the watch page even when named here;
+    /// `core.info` lists the `whep` feature where they work.
+    pub ways: Vec<String>,
 }
 
 /// Where an item sits on the canvas when it is placed.

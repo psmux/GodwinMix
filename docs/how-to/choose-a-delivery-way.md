@@ -17,8 +17,25 @@ makes up each one.
 
 ### Choose the ways a link offers
 
-The ways ride on the watch link's address, beside its other settings. Leave
-`ways` out and every way this build carries is offered:
+In the operator UI, open the channel's Watch link tile (or add one). Under
+**Ways viewers can watch**, tick Fast, WebRTC, LL-HLS and HLS as you want
+them, with the delay each costs beside it; a way this build cannot carry is
+greyed out. With LL-HLS ticked, set the part length, 100 to 333 ms. The
+line under them says how often the encoder sends a keyframe, once it is
+sending. Press **Save the ways**; a viewer who opens the page after that gets
+them.
+
+From the command line, send the ways to `channel.destination.set`. The rest
+of the link's address stays as it is:
+
+```sh
+gmx ctl channel.destination.set '{"id": "sunday", "destination": "watch-link",
+  "ways": ["webrtc", "llhls", "hls"], "part_ms": 200}'
+```
+
+The ways ride on the watch link's address, beside its other settings, so a
+whole address does the same. Leave `ways` out and every way this build
+carries is offered:
 
 ```sh
 gmx ctl channel.destination.set '{"id": "sunday", "destination": "watch-link",
