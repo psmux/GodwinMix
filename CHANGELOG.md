@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.40 (unreleased)
+
+* Linux packages now carry the GStreamer plugins written in Rust that the app uses, built for the Ubuntu 22.04 baseline on x86_64 and arm64: the WHIP and WHEP elements (`whipclientsink`, `whipserversrc`, `whepclientsrc`, `whepserversink`), `cmafmux` for the CMAF and LL-HLS packager, `livesync` and `dav1ddec`, with dav1d 1.5.5. The .deb and the AppImage have them in their bundled runtime, and the server archives in a `gstreamer-1.0` folder the mixer adds to its plugin path. The bundled GStreamer moves to 1.28.10. Every distribution in the Linux test matrix now proves each element loads from the .deb, the AppImage and the server archive.
+
 ## 0.3.39 (2026-12-17)
 
 Panels can now be moved, maximised, made full screen and popped out into their own window. Plugin panels such as Playout get all of it too.
