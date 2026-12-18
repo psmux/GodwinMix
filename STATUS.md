@@ -47,6 +47,59 @@ The ui harness: 1135 passed, 0 failed, 13 of them the watch page's ways.
 No release build or lossy Wi-Fi was measured. A new WebRTC viewer waits up to
 a keyframe interval for its first picture.
 
+## The Linux packages get WebRTC, CMAF, livesync and dav1d elements, 2026-12-18
+
+Ubuntu and Debian do not package gst-plugins-rs, so until 0.3.39 the Linux
+.deb, AppImage and server archives had no `cmafmux`, no `livesync`, no WHIP or
+WHEP plugin elements and no `dav1ddec`. The baseline image now builds them:
+`dev/linux-baseline/build-gst-plugins-rs.sh` compiles dav1d 1.5.5 and, from the
+gst-plugins-rs tag `gstreamer-1.28.10`, rswebrtc (WHIP and WHEP signallers only,
+rustls on ring), webrtchttp, isobmff (where `cmafmux` lives now), livesync and
+dav1d, one cargo run each so every plugin asks for the oldest GStreamer it can.
+GStreamer in the image moves from 1.28.9 to 1.28.10. libnice, DTLS, SRTP and
+`webrtcbin` were already in the runtime and stay required.
+
+* The .deb and the AppImage carry them in the trimmed runtime;
+  `bundle-gstreamer.sh --rust-plugins` fails a baseline build without them.
+* The server archives carry them in `gstreamer-1.0/` beside the mixer, which
+  the mixer adds to GST_PLUGIN_PATH. On the system's GStreamer each loads from
+  its own minimum: `livesync` and `dav1ddec` from 1.20, WHIP and WHEP from 1.22,
+  `cmafmux` from 1.26. So on Ubuntu 22.04 (1.20) the archive's server still
+  lacks WHIP, WHEP and `cmafmux`, on Debian 12 (1.22) and Ubuntu 24.04 (1.24)
+  it lacks `cmafmux`, and on Debian 13 it has all of them. `whep/output` uses
+  `webrtcbin`, which needs `gstreamer1.0-nice` on the server; the docs now say
+  to install it, and `ca-certificates`, without which `whepclientsrc` panics
+  when it is created. The .deb now depends on `ca-certificates`.
+* `dev/check-bundled-elements.sh` makes `webrtcbin`, the nice, DTLS and SRTP
+  elements, the four WHIP and WHEP elements, `cmafmux`, `livesync` and
+  `dav1ddec`, then runs livesync into cmafmux and svtav1enc into dav1ddec. The
+  compat matrix (Ubuntu 22.04 and 24.04, Debian 12 and 13, amd64 and arm64)
+  runs it on the installed .deb, the unpacked AppImage and the server archive
+  on the distribution's GStreamer; the 1.20 server job runs it too, and the
+  Nehalem job makes the new elements under QEMU.
+* The Collect step copied linuxdeploy's two AppImages into the artifact along
+  with GodwinMix's, and v0.3.39 published three linuxdeploy files as release
+  assets. It now takes GodwinMix's AppImage only.
+
+Sizes, 0.3.39 against this branch (MB as the workflow prints them, the
+packages in bytes / 10^6):
+
+| | amd64 before | amd64 after | arm64 before | arm64 after |
+|---|---|---|---|---|
+| trimmed runtime | 148.6 | 169.2 | 124.9 | 141.5 |
+| .deb | 299.4 | 308.4 | 301.9 | 309.8 |
+| AppImage | 336.0 | 344.7 | 332.8 | 340.0 |
+| server archive | 32.4 | 41.2 | 30.3 | 37.8 |
+
+The Linux runtime budget in linux-packages.yml is 175 MB, up from 160: the
+new plugins and libdav1d are 21 MB (rswebrtc 9.4, webrtchttp 6.0, libdav1d
+2.8, isobmff 1.4, livesync 0.6, dav1d 0.5). The official Windows and macOS
+runtimes already carry the Rust plugins inside 160.
+
+Still open: the container image (Debian 13's GStreamer 1.26) carries no
+gst-plugins-rs, so it has no WHIP or WHEP plugin elements, `livesync`,
+`cmafmux` or `dav1ddec`.
+
 ## An intermittent heap corruption on Windows, 2026-10-29
 
 **Found, 2026-10-30.** With Windows Error Reporting set to keep full dumps
@@ -442,9 +495,10 @@ as on any rehearsal), including the macOS standalone check and the Windows
 installer budget: the NSIS installer is 195 MB and the `.msi` 271 MB against
 300, the `.dmg` 224 MB, the AppImage 448 MB and the `.deb` 441 MB.
 
-Still not in the Linux installer: `cmafmux`, `livesync`, the WHIP and WHEP
-plugin elements and `dav1ddec`, which need gst-plugins-rs and dav1d built for
-it. On Windows, WebP needs a WebP plugin the official runtime does not ship.
+On Windows, WebP needs a WebP plugin the official runtime does not ship. The
+Linux gap this section listed (`cmafmux`, `livesync`, the WHIP and WHEP plugin
+elements and `dav1ddec`) is closed in 0.3.40; see the section on Linux WebRTC
+elements above.
 ## Transitions under load, 2026-10-06
 
 Branch `fix/transition-under-load`. The frame rate test for the new

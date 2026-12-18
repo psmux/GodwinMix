@@ -73,7 +73,8 @@
           "gstreamer1.0-plugins-base",
           "gstreamer1.0-plugins-good",
           "gstreamer1.0-plugins-bad",
-          "libgstrtspserver-1.0-0"
+          "libgstrtspserver-1.0-0",
+          "ca-certificates"
         ],
         "recommends": [
           "gstreamer1.0-libav"
