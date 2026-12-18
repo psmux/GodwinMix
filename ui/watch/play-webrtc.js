@@ -18,7 +18,6 @@ function gathered(pc, ms) {
 
 /** Hold every receiver to the least delay it supports. */
 export function tighten(receivers) {
-  if (new URLSearchParams(location.search).get("tight") === "0") return;
   for (const r of receivers) {
     if ("jitterBufferTarget" in r) r.jitterBufferTarget = 0;
     if ("playoutDelayHint" in r) r.playoutDelayHint = 0;
