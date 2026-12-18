@@ -66,6 +66,45 @@ use, not measured here:
 | WebRTC over the internet | 200 to 500 ms |
 | WebSocket delivery with a browser side decoder | 100 to 300 ms |
 
+## Time to first picture
+
+How long a viewer who opens the watch page waits for the first frame, from
+the page's navigation to the first frame whose painted clock could be read.
+`dev/latency/first.mjs` opens the page again and again in Chrome, with the
+clock source sending a keyframe every 2 s (a common encoder default) and
+joins spread at random across the keyframe interval. A debug build on one
+machine, in ms:
+
+| Who joins | Before | After |
+|---|---|---|
+| Fast, the first viewer of a link (its pipeline built for them), 8 joins | median 1496, 1103 to 2268 | median 501, 428 to 644 |
+| Fast, while another viewer keeps the pipeline built, 5 joins | median 97 | median 105 |
+| WebRTC, while the pipeline is built, 5 joins | median 1926 | median 1851, 571 to 3398 |
+
+The first viewer used to wait for the encoder's next keyframe: up to the
+whole interval, 2 s here, on top of loading the page. A station passes the
+encoder's stream through and cannot ask it for a keyframe, so the watch
+link now keeps the picture since its newest keyframe while nobody watches
+it by WebRTC or Fast, and hands that group to the pipeline when the first
+such viewer builds it. Fast decodes the group at once and draws its last
+frame, then plays on. Measured at the socket, the first keyframe reached a
+new Fast viewer 577, 1673 and 1665 ms after it connected before, and 42, 8
+and 6 ms after. What is left, about 450 ms, is the page itself: loading its
+modules, opening the socket and starting the decoder.
+
+Keeping the group costs a reference to each frame the packager already
+holds, one keyframe interval of the stream's memory at most (600 frames),
+and nothing while somebody watches, since the pipeline keeps its own.
+
+A `whep/output` of a show is fed by an encoder the mixer runs, so a Fast
+viewer who joins it with no keyframe kept asks that encoder for one, the
+same way a WebRTC viewer's PLI does.
+
+WebRTC still waits for the next keyframe: the group cannot be sent to a
+viewer whose connection is not up yet, and the browser decodes nothing
+before a keyframe. The way to shorten it is a shorter keyframe interval at
+the encoder; at 1 s the wait is half what it is above.
+
 ## Where the time goes
 
 **Fast, about 55 ms.** Encoding one 720p frame with x264 zerolatency, the
@@ -112,7 +151,8 @@ to 6 s, multiply that.
   bench told Chrome to treat the test address as secure.
 * A new WebRTC viewer of a channel waits for the encoder's next keyframe (a
   `whep/output` forces one). With a keyframe a second that is up to a second
-  of black before the first picture, not added delay once playing.
+  of black before the first picture, not added delay once playing. Fast no
+  longer waits: see Time to first picture above.
 * WebTransport was not built: the server has no HTTP/3 stack today, and the
   WebSocket path already lands within a frame or two of the screen's refresh.
 * The bench numbers are from a debug build on a wired LAN. A release build

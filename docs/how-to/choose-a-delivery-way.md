@@ -56,7 +56,9 @@ about the other two.
   keyframe every second (in OBS: Keyframe Interval 1). A new WebRTC viewer
   waits for the next keyframe, an HLS segment can only start on one, and
   LL-HLS with one second segments needs them that often. Fast mode starts a
-  viewer on the newest keyframe it already has, so it does not wait.
+  viewer on the newest keyframe the link has kept, so it does not wait, even
+  when nobody was watching before. The link's tile in the operator UI shows
+  the interval the encoder is sending.
   A station passes a channel's video through as the encoder made it, so the
   interval is the encoder's to set, not the channel's. A show made in the
   mixer sets its own with `program.keyframe_interval_secs` (Settings,

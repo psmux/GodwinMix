@@ -44,8 +44,32 @@ The ui harness: 1135 passed, 0 failed, 13 of them the watch page's ways.
 
 **Open.** The fast mode needs HTTPS for WebCodecs on any address but
 `localhost`; on plain http the page plays WebRTC. WebTransport is not built.
-No release build or lossy Wi-Fi was measured. A new WebRTC viewer waits up to
-a keyframe interval for its first picture.
+No release build or lossy Wi-Fi was measured. A new WebRTC viewer of a
+channel still waits up to a keyframe interval for its first picture: the
+station cannot ask the encoder for one.
+
+**Ways in the operator UI.** A channel's Watch link tile has "Ways viewers
+can watch": Fast, WebRTC, LL-HLS and HLS ticked as wanted (HLS always, the
+two that need WebRTC elements greyed out on a build without them), each with
+the delay it costs, the LL-HLS part length (100 to 333 ms), and the encoder's
+keyframe interval with a hint that 1 s is best. Behind it,
+`channel.destination.set` takes `ways` and `part_ms` and writes them into
+the link's address beside what it already says; the destination answers
+`watch {ways, segment_ms, part_ms}`, and a channel stream's video says
+`keyframe_ms`, measured by the ingest listener.
+
+**First picture on join.** A watch link keeps the picture since its newest
+keyframe while nobody watches it by WebRTC or Fast, and hands it to the
+pipeline the first such viewer builds, so Fast draws at once. A Fast viewer
+of a `whep/output` with no keyframe kept asks the encoder for one. Measured
+with `dev/latency/first.mjs`, 2 s keyframes, a debug build, the first Fast
+viewer of a link waited 1496 ms median (1103 to 2268) before and 501 ms
+(428 to 644) after, from opening the page to the first frame; at the socket
+the first keyframe came 0.6 to 1.7 s after connecting before and within 42
+ms after. A joining WebRTC viewer is unchanged, 1.9 s median at 2 s
+keyframes. The bench's Chrome now runs with no back and forward cache: with
+it, a page left for about:blank kept its WebSocket open and every join after
+the first found the pipeline built.
 
 ## The Linux packages get WebRTC, CMAF, livesync and dav1d elements, 2026-12-18
 

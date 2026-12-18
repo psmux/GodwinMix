@@ -8,10 +8,12 @@
 // a link: the pipeline behind those ways is built for it. A warm join comes
 // while another viewer, or one who left under a minute ago, keeps it built.
 // With --gap past the minute a pipeline lingers (65 s), every join is cold;
-// with a short gap, every join after the first is warm.
+// with a short gap, every join after the first is warm. Each gap gets up to
+// --jitter seconds more at random (2 by default), so the joins do not all
+// land at the same point between two keyframes.
 //
 //   node dev/latency/first.mjs --url '<watch page address with its key>'
-//        [--ways fast,webrtc] [--joins 5] [--gap 3] [--limit 15] [--chrome <path>] [--headed] [--out file.json]
+//        [--ways fast,webrtc] [--joins 5] [--gap 3] [--jitter 2] [--limit 15] [--chrome <path>] [--headed] [--out file.json]
 //
 // Prints one JSON line per join and one per way: median, min and max in ms.
 
@@ -25,6 +27,7 @@ const url = opt("--url");
 const ways = opt("--ways", "fast,webrtc").split(",");
 const joins = Number(opt("--joins", "5"));
 const gap = Number(opt("--gap", "3"));
+const jitter = Number(opt("--jitter", "2"));
 const limit = Number(opt("--limit", "15"));
 if (!url) throw new Error("give --url, the watch page's address with its key");
 const { run, navigate, close } = await open({ url, chrome: opt("--chrome"), headed: args.includes("--headed") });
@@ -50,7 +53,7 @@ try {
     const ms = [];
     for (let i = 0; i < joins; i++) {
       await navigate("about:blank");
-      await sleep(gap * 1000);
+      await sleep((gap + Math.random() * jitter) * 1000);
       const got = await join(way);
       console.log(JSON.stringify({ asked: way, join: i + 1, first_ms: got.first, playing: got.playing }));
       if (got.first !== null && got.playing === way) ms.push(got.first);

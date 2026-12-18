@@ -18,8 +18,10 @@ export async function open({ url, chrome, headed }) {
     "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--window-size=1400,1000",
     // Real host addresses in the offer instead of mDNS names: the server can
     // then send its own ICE checks first, which opens a firewall that would
-    // otherwise turn the browser's away.
-    "--disable-features=WebRtcHideLocalIpsWithMdns",
+    // otherwise turn the browser's away. No back and forward cache: a page
+    // left for about:blank would keep its WebSocket open there, and the
+    // next join would find the pipeline still built.
+    "--disable-features=WebRtcHideLocalIpsWithMdns,BackForwardCache",
   ];
   if (!headed) flags.push("--headless=new");
   // WebCodecs and AudioWorklet need a secure context, which plain http on a
