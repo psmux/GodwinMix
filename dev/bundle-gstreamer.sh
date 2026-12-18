@@ -13,6 +13,8 @@
 #   dev/bundle-gstreamer.sh --from /opt/gst     # a prefix you already have
 #   dev/bundle-gstreamer.sh --version 1.28.7    # download that release
 #   dev/bundle-gstreamer.sh --out some/dir --budget-mb 130
+#   dev/bundle-gstreamer.sh --from /opt/gst --rust-plugins   # Linux baseline:
+#       also require the gst-plugins-rs elements that prefix is built with
 #
 # The Windows half of this is dev/bundle-gstreamer.ps1. Both call the same
 # trimmer, so the keep list is the same on all three platforms and only the
@@ -31,6 +33,7 @@ esac
 FROM=""
 VERSION=""
 EXTRA_PLUGINS=""
+RUST_PLUGINS=0
 OUT="$REPO/tauri-app/gstreamer/$PLATFORM"
 # What the trimmed tree may weigh. Deliberately the same number on every
 # platform: a tree that fits on Windows fits anywhere. 130 until 2026-10-06;
@@ -45,6 +48,7 @@ while [[ $# -gt 0 ]]; do
         --out) OUT="$2"; shift 2 ;;
         --budget-mb) BUDGET="$2"; shift 2 ;;
         --no-budget) BUDGET=0; shift ;;
+        --rust-plugins) RUST_PLUGINS=1; shift ;;
         -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 1 ;;
     esac
@@ -157,10 +161,11 @@ REQUIRED="compositor videoflip videocrop videoscale audiomixer proxysink
 # Homebrew dropped Intel, has no WebP decoder at all, neither webpdec nor
 # avdec_webp, the same as the official Windows runtime. A WebP picture does not
 # open there; dev/bundle-gstreamer.ps1 leaves it out for the same reason.
-# The Linux image builds gst-plugins-rs and dav1d itself (see
-# dev/linux-baseline/build-gst-plugins-rs.sh), so a Linux tree without the
+# The Linux baseline image builds gst-plugins-rs and dav1d itself (see
+# dev/linux-baseline/build-gst-plugins-rs.sh), so a tree from it without the
 # WHIP and WHEP elements, cmafmux, livesync or dav1ddec is a broken build.
-if [[ "$PLATFORM" == linux ]]; then
+# A distribution's GStreamer has none of them, so only --rust-plugins asks.
+if [[ $RUST_PLUGINS -eq 1 ]]; then
     REQUIRED="$REQUIRED
     whipclientsink whipserversrc whepclientsrc cmafmux livesync dav1ddec"
 fi

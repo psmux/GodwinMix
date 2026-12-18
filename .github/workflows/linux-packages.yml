@@ -179,7 +179,7 @@ jobs:
       # kept by name, so a machine with an Intel, AMD or NVIDIA GPU, or a Pi's
       # encoder, gets hardware H.264 even though this runner has no GPU.
       - name: The bundled GStreamer
-        run: ./dev/bundle-gstreamer.sh --from /opt/gst --budget-mb "$RUNTIME_BUDGET_MB"
+        run: ./dev/bundle-gstreamer.sh --from /opt/gst --rust-plugins --budget-mb "$RUNTIME_BUDGET_MB"
 
       - name: The cutout models and runtime, inside the app
         run: bash dev/fetch-models.sh --models tauri-app/models --runtime tauri-app/onnxruntime
