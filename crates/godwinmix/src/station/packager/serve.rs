@@ -53,7 +53,7 @@ impl Door for PackagerDoor {
 
 pub fn router(door: PackagerDoor) -> Router {
     let outputs = Router::new().route(OUTPUTS, get(reports).put(take)).with_state(door.clone());
-    crate::control::hls::router(door.clone()).with_state(door.clone()).merge(outputs).merge(super::ts_serve::router(door)).layer(middleware::from_fn(peer))
+    crate::control::hls::router(door.clone()).with_state(door.clone()).merge(outputs).merge(super::ts_serve::router(door.clone())).merge(super::live_serve::router(door)).layer(middleware::from_fn(peer))
 }
 
 /// A request the station forwarded comes from the station's loopback

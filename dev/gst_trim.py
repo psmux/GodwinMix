@@ -72,6 +72,11 @@ PIPELINE = [
     "rtmp2sink", "rtmp2src", "srtsink", "srtsrc", "livesync",
     "rtph264pay", "rtpopuspay", "rtpjitterbuffer", "whipsink", "whepsrc",
     "webrtcbin", "dtlssrtpenc",
+    # the WHIP and WHEP elements of rswebrtc, and the CMAF muxer of the
+    # LL-HLS packager. The WHEP receiver is picked from a list, so the scan of
+    # the code below does not see it by name.
+    "whipclientsink", "whipserversrc", "whepclientsrc", "whepserversink",
+    "cmafmux", "dav1ddec",
     # the multiview mosaic, the snapshots and the meters
     "jpegenc", "jpegdec", "multipartmux", "videobox", "videocrop",
     # the compositor slots (a flip per slot, a valve on the programme

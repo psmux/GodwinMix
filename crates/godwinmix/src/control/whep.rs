@@ -29,13 +29,13 @@ pub fn router(ctx: Ctx) -> Router<Ctx> {
         .with_state(ctx)
 }
 
-fn refuse(status: u16, message: &str) -> Response {
+pub(crate) fn refuse(status: u16, message: &str) -> Response {
     let code = StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST);
     (code, axum::Json(json!({ "error": message }))).into_response()
 }
 
 /// The viewer key if one was presented, else the control token with `read`.
-fn let_in(ctx: &Ctx, target: &str, headers: &HeaderMap, query: &HashMap<String, String>) -> Result<(), Box<Response>> {
+pub(crate) fn let_in(ctx: &Ctx, target: &str, headers: &HeaderMap, query: &HashMap<String, String>) -> Result<(), Box<Response>> {
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())

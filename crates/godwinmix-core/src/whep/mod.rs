@@ -21,7 +21,9 @@
 //! `docs/how-to/watch-over-webrtc.md` is the person's side of it.
 
 mod negotiate;
-mod tees;
+pub mod tees;
+pub mod fast;
+pub mod live;
 pub mod output;
 pub mod params;
 pub mod sdp;
@@ -108,6 +110,15 @@ pub fn offer(target: &str, sdp: &str) -> Result<(String, String, String), Refusa
 /// with the key needs no control token, as with an HLS output.
 pub fn admits(target: &str, key: &str) -> bool {
     !key.is_empty() && resolve(target).is_ok_and(|s| s.admits(key))
+}
+
+/// The fast mode's hub of the output `target` names.
+pub fn hub(target: &str) -> Result<Arc<fast::Hub>, Refusal> {
+    let server = resolve(target)?;
+    if !server.ready() {
+        return Err(Refusal::new(503, format!("whep/output '{}' is not running yet. Try again in a second.", server.id)));
+    }
+    Ok(server.hub.clone())
 }
 
 /// `DELETE` on a session. False when there was none by that id.

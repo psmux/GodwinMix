@@ -30,7 +30,9 @@ pub fn router(st: Arc<Station>) -> Router {
         // show's goes on to it.
         .merge(super::direct::hls::router(st.clone()))
         // A channel's watch link, packaged by the same process.
-        .merge(super::direct::hls::channel_router(st));
+        .merge(super::direct::hls::channel_router(st.clone()))
+        // Its WebRTC and fast mode viewers, and the ways it offers.
+        .merge(super::direct::hls::channel_live_router(st));
     if let Some(whip) = whip {
         router = router.merge(whip);
     }

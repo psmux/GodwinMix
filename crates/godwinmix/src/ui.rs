@@ -97,6 +97,13 @@ const ASSETS: &[(&str, &str)] = &[
     ("watch/watch.css", include_str!("../../../ui/watch/watch.css")),
     ("watch/page.js", include_str!("../../../ui/watch/page.js")),
     ("watch/links.js", include_str!("../../../ui/watch/links.js")),
+    ("watch/ways.js", include_str!("../../../ui/watch/ways.js")),
+    ("watch/clock.js", include_str!("../../../ui/watch/clock.js")),
+    ("watch/play-hls.js", include_str!("../../../ui/watch/play-hls.js")),
+    ("watch/play-webrtc.js", include_str!("../../../ui/watch/play-webrtc.js")),
+    ("watch/play-fast.js", include_str!("../../../ui/watch/play-fast.js")),
+    ("watch/fast-audio.js", include_str!("../../../ui/watch/fast-audio.js")),
+    ("watch/bench.js", include_str!("../../../ui/watch/bench.js")),
     ("prompter/prompter.css", include_str!("../../../ui/prompter/prompter.css")),
     ("prompter/page.js", include_str!("../../../ui/prompter/page.js")),
     ("prompter/clock.js", include_str!("../../../ui/prompter/clock.js")),
@@ -212,6 +219,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("panels/channels/livebox-parse.js", include_str!("../../../ui/panels/channels/livebox-parse.js")),
     ("panels/channels/layout.js", include_str!("../../../ui/panels/channels/layout.js")),
     ("panels/channels/local.js", include_str!("../../../ui/panels/channels/local.js")),
+    ("panels/channels/watch-ways.js", include_str!("../../../ui/panels/channels/watch-ways.js")),
     ("panels/channels/model.js", include_str!("../../../ui/panels/channels/model.js")),
     ("panels/channels/paste.js", include_str!("../../../ui/panels/channels/paste.js")),
     ("panels/channels/paste-labels.js", include_str!("../../../ui/panels/channels/paste-labels.js")),
@@ -635,6 +643,7 @@ const DEV_ASSETS: &[(&str, &str)] = &[
     ("test/headend-stub.js", include_str!("../../../ui/test/headend-stub.js")),
     ("test/index.html", include_str!("../../../ui/test/index.html")),
     ("test/run.js", include_str!("../../../ui/test/run.js")),
+    ("test/watch-ways.js", include_str!("../../../ui/test/watch-ways.js")),
     ("test/store.js", include_str!("../../../ui/test/store.js")),
     ("test/store-media.js", include_str!("../../../ui/test/store-media.js")),
     ("test/store-run.js", include_str!("../../../ui/test/store-run.js")),
@@ -694,6 +703,7 @@ const DEV_ASSETS: &[(&str, &str)] = &[
     ("test/channels-feeds.js", include_str!("../../../ui/test/channels-feeds.js")),
     ("test/channels-rows.js", include_str!("../../../ui/test/channels-rows.js")),
     ("test/channels-local.js", include_str!("../../../ui/test/channels-local.js")),
+    ("test/channels-watch-ways.js", include_str!("../../../ui/test/channels-watch-ways.js")),
     ("test/channels-preview.js", include_str!("../../../ui/test/channels-preview.js")),
     ("test/channels.html", include_str!("../../../ui/test/channels.html")),
     // hls.js against an HLS output on this core, beside a clock to the
@@ -1644,6 +1654,10 @@ mod tests {
         reachable.extend(closure_of("prompter/page.js"));
         // The viewer page: /watch/ loads page.js itself.
         reachable.extend(closure_of("watch/page.js"));
+        // Each way's player and the measurement are fetched when first used.
+        for entry in ["watch/play-fast.js", "watch/play-webrtc.js", "watch/play-hls.js", "watch/bench.js", "watch/fast-audio.js"] {
+            reachable.extend(closure_of(entry));
+        }
         reachable.extend(closure_of("panels/prompter/panel.js"));
         // PTZ cameras and ATEM switchers: Sources fetches the tiles' part
         // after it draws, the camera button and Camera on a tile's menu fetch
@@ -1987,7 +2001,7 @@ mod tests {
         assert!(!build_id().contains("__GMX_BUILD__"));
         // The paths the worker must never answer for. The DOM tests check the
         // function; this keeps the list from losing one quietly.
-        for path in ["/api", "/rpc", "/ws", "/mjpeg", "/pcm", "/opus", "/whep", "/whip", "/hls", "/metrics", "/plugins"] {
+        for path in ["/api", "/rpc", "/ws", "/mjpeg", "/pcm", "/opus", "/whep", "/whip", "/fast", "/hls", "/metrics", "/plugins"] {
             assert!(source.contains(&format!("\"{path}\"")), "the service worker's NEVER list has no {path}");
         }
     }

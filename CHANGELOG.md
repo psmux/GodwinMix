@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.40 (unreleased)
+
+A channel's watch page now plays the fastest way the browser and the link allow, and viewers can pick another: Fast, WebRTC, LL-HLS or HLS. Measured glass to glass on a wired LAN: Fast 57 ms, WebRTC 67 ms, LL-HLS 0.64 s with 100 ms parts, HLS 3.1 s (`docs/explanation/delivery-latency.md`).
+
+* The watch page has a way picker under the player (Auto, Fast, WebRTC, LL-HLS, HLS), remembered in the browser, and `?mode=` on the link for embeds. Auto tries the fastest first; a way that fails (WebRTC refused, ICE finds no path, a codec the browser lacks, no WebCodecs) hands over to the next slower one by itself. Beside the picker the page shows how far behind the server's clock the picture is.
+* A channel's watch link answers WHEP at `/whep/channel/<channel>/<link>` and the new fast mode at `/fast/channel/<channel>/<link>`, with the same key as its HLS. Nothing is encoded again for either: the encoder's own picture, and Opus made once for every viewer. The pipeline that does it is built when the first such viewer arrives and taken down a minute after the last leaves.
+* The fast mode: encoded frames over a WebSocket, decoded with WebCodecs and drawn as they arrive, the sound through an AudioWorklet with a 30 ms ring. A viewer starts on the newest keyframe and skips to the next one if it falls half a second behind. A `whep/output` offers it too, at `/fast/<output>`.
+* The operator picks the ways a link offers on its address (`hls://?ways=webrtc,llhls,hls`); a way left out is refused at the server too. A link offering LL-HLS gets parts (333 ms unless `part_ms` says otherwise, 100 to 333 allowed).
+* WebRTC is tuned for delay: the page holds the receivers to no added delay (`jitterBufferTarget`, `playoutDelayHint`), lost video packets are sent again on NACK, and each viewer's payloader is given its SSRC before the answer is made. Without that, the answer grouped the retransmissions with SSRC 0 and Chrome decoded every frame into a stream no track showed.
+* Opus for WebRTC and the fast mode is cut in 10 ms frames instead of 20.
+* `dev/latency/` measures it: a station with a channel fed by a clock source that paints the time into each frame, and a runner that records each way in Chrome for a minute.
+* The operator picks a watch link's ways in the UI: "Ways viewers can watch" on the link's tile, with what each way costs in delay, the LL-HLS part length, and the encoder's keyframe interval beside them. `channel.destination.set` takes `ways` and `part_ms` and keeps the rest of the link's address; a channel stream's video reports `keyframe_ms`.
+* The first Fast viewer of a watch link gets a picture at once instead of waiting for the encoder's next keyframe: the link keeps the picture since its newest keyframe for the pipeline that viewer builds. With 2 s keyframes the wait from opening the page fell from 1.5 s to 0.5 s (median). A Fast viewer of a `whep/output` asks its encoder for a keyframe when none is kept. `dev/latency/first.mjs` measures it.
+* The watch page's players load only when their way is first used; the eager part of the page grew by the picker and the way logic (`ways.js`, `clock.js`, about 4 kB).
+
+* Linux packages now carry the GStreamer plugins written in Rust that the app uses, built for the Ubuntu 22.04 baseline on x86_64 and arm64: the WHIP and WHEP elements (`whipclientsink`, `whipserversrc`, `whepclientsrc`, `whepserversink`), `cmafmux` for the CMAF and LL-HLS packager, `livesync` and `dav1ddec`, with dav1d 1.5.5. The .deb and the AppImage have them in their bundled runtime. The server archives carry them in a `gstreamer-1.0` folder the mixer adds to its plugin path, where each loads if the system GStreamer is new enough: `livesync` and `dav1ddec` from 1.20, WHIP and WHEP from 1.22, `cmafmux` from 1.26. `gstreamer1.0-nice` joins the packages the server docs install, since WebRTC needs it. The .deb now depends on `ca-certificates`, which the WHEP elements need when they are created.
+* The Linux release artifacts no longer carry linuxdeploy's own AppImages, which 0.3.39 published as three extra release assets. The bundled GStreamer moves to 1.28.10. Every distribution in the Linux test matrix now proves each element loads from the .deb, the AppImage and the server archive.
+
 ## 0.3.39 (2026-12-17)
 
 Panels can now be moved, maximised, made full screen and popped out into their own window. Plugin panels such as Playout get all of it too.

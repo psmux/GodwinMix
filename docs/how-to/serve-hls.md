@@ -221,6 +221,20 @@ plays the same link a few seconds further back.
 A web page on another site can play it too: the control port answers
 cross origin requests.
 
+### A channel's watch link with LL-HLS
+
+A channel's watch link that offers LL-HLS (every link does unless its
+`ways` leave it out) has parts in its playlists: 333 ms unless the link's
+address names `part_ms`. For the least delay give it one second segments and
+100 ms parts, `hls://?segment_ms=1000&part_ms=100`, and have the encoder send
+a keyframe every second. The watch page then sets hls.js to `lowLatencyMode`
+three parts behind the live edge (0.45 s at least), catching up at up to 1.3
+times speed, and measured about 0.65 s glass to glass across a LAN. With 200 ms parts it
+was 0.9 s, for half the requests. Picking HLS on
+the page plays the same playlists the plain way, three segments back, about
+3 s. WebRTC and the fast mode are faster still:
+[Choose how viewers watch a channel](choose-a-delivery-way.md).
+
 The control port speaks HTTP/1.1. Apple's LL-HLS specification asks for
 HTTP/2, so to give Safari and iPhones low latency, put the mixer behind a
 reverse proxy with HTTPS (`docs/how-to/reverse-proxy.md`). hls.js needs

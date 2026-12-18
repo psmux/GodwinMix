@@ -37,6 +37,8 @@ pub(super) struct Shared<'a> {
     pub named: &'a [Sound],
     pub rungs: &'a [String],
     pub zero: &'a Zero,
+    /// The link's WebRTC and fast mode viewers, handed every frame.
+    pub live: &'a super::live::Slot,
 }
 
 pub(super) fn session(mut reader: flv::Reader, stream: &Arc<Stream>, board: &Board, stop: &AtomicBool, shared: &Shared, sound: &dyn Fn(bool, &str) -> String) -> End {
@@ -78,6 +80,11 @@ pub(super) fn session(mut reader: flv::Reader, stream: &Arc<Stream>, board: &Boa
 /// sound track whose header comes after the start, or caps that change,
 /// build the pipeline again.
 fn take(at: &mut Learned, stream: &Arc<Stream>, tag: &Tag, read: &Read, board: &Board, shared: &Shared, sound: &dyn Fn(bool, &str) -> String) -> Option<End> {
+    match (read, tag.kind) {
+        (Read::Header(c), kind) if kind != Kind::Script => shared.live.header(kind, tag.track, c),
+        (Read::Frame { .. }, _) => shared.live.frame(tag, read),
+        _ => {}
+    }
     match (read, tag.kind) {
         (Read::Unsupported(codec), kind) => return Some(End::Refused(sound(kind == Kind::Audio, codec))),
         (Read::Header(c), Kind::Video) => {

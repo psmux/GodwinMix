@@ -423,3 +423,12 @@
 .chn-vlink-add input { flex: 1; min-width: 8em; }
 .chn-viewer-page { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chn-viewer-page a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* A watch link's ways (watch-ways.js). */
+.chn-ways { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.chn-way { display: flex; gap: 8px; align-items: flex-start; }
+.chn-way.off { opacity: .6; }
+.chn-way-part { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: 24px; }
+.chn-part { width: 6em; }
+.chn-keyint { margin: 4px 0 0; }
+.chn-keyint.slow { color: var(--warn, #c98a00); }

@@ -1150,6 +1150,8 @@ class Destination(TypedDict, total=False):
     # Which of the channel's streams to send. `*` is the first live one.
     uri_host: str
     # The scheme, host and port, and nothing that could carry a key.
+    watch: Union[WatchWays, None]
+    # For a channel's watch link: the ways its address offers viewers and the numbers LL-HLS runs on. Change them with `channel.destination.set` `ways` and `part_ms`.
 
 class DestinationPlan(TypedDict, total=False):
     """The plan's answer for one destination."""
@@ -4362,10 +4364,14 @@ class SetDestinationRequest(TypedDict, total=False):
     key: Optional[str]
     # A new stream key. Left out keeps the one it has; an empty string clears it, where the platform allows none.
     label: Optional[str]
+    part_ms: Optional[int]
+    # For a watch link: the LL-HLS part length, 100 to 333 ms and at most half a segment. 0 takes parts off.
     rendition: Union[RenditionChoice, None]
     # A new rendition. Left out keeps the one it has; `null` or `{"preset": "copy"}` goes back to sending the stream as it arrives.
     server: Optional[str]
     stream: Optional[str]
+    ways: Optional[List[str]]
+    # For a watch link: the ways it offers viewers, any of `fast`, `webrtc`, `llhls` and `hls`. `hls` is always offered. The other settings on the link's address stay as they are.
 
 class SetFilterRequest(TypedDict, total=False):
     """`filter.set`."""
@@ -4981,6 +4987,8 @@ class StreamVideo(TypedDict, total=False):
     fps: float
     height: int
     kbps: int
+    keyframe_ms: Optional[int]
+    # How far apart the encoder's keyframes are, the longest of the last few gaps, once two have arrived. A new WebRTC viewer and an HLS segment wait for the next keyframe, so 1000 is best for low delay.
     width: int
 
 class SubscribeRequest(TypedDict, total=False):
@@ -5601,6 +5609,16 @@ class VitalsConfig(TypedDict, total=False):
     # Seconds without a single packet of input before `stall` is raised.
     window_secs: float
     # The window the two counters are judged over.
+
+class WatchWays(TypedDict, total=False):
+    """The ways a watch link offers, read off its address."""
+
+    part_ms: int
+    # The length of an LL-HLS part, 0 for none.
+    segment_ms: int
+    # The length segments are cut to.
+    ways: List[str]
+    # `fast`, `webrtc`, `llhls` and `hls`, fastest first, as the address names them. `hls` is always there. A build without WebRTC elements leaves `fast` and `webrtc` off the watch page even when named here; `core.info` lists the `whep` feature where they work.
 
 class ProgramTookEvent(TypedDict, total=False):
     at_running_time_ms: int
@@ -6656,9 +6674,11 @@ class GeneratedMethods:
         enabled: Optional[bool] = None,
         key: Optional[str] = None,
         label: Optional[str] = None,
+        part_ms: Optional[int] = None,
         rendition: Optional[Union[RenditionChoice, None]] = None,
         server: Optional[str] = None,
         stream: Optional[str] = None,
+        ways: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Change one of a channel's destinations, naming only what moves: a new key, another server, which stream it sends, on or off. A key left out is kept."""
         params: Dict[str, Any] = {}
@@ -6670,12 +6690,16 @@ class GeneratedMethods:
             params["key"] = key
         if label is not None:
             params["label"] = label
+        if part_ms is not None:
+            params["part_ms"] = part_ms
         if rendition is not None:
             params["rendition"] = rendition
         if server is not None:
             params["server"] = server
         if stream is not None:
             params["stream"] = stream
+        if ways is not None:
+            params["ways"] = ways
         return await self._call("channel.destination.set", params)
 
     async def channel_destination_to_output(

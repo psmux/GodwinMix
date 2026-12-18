@@ -9,6 +9,7 @@
 
 pub(crate) mod rules;
 mod store;
+mod watch;
 pub(crate) mod to_output;
 
 use godwinmix_protocol::destination::{

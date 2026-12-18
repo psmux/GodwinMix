@@ -47,6 +47,11 @@ impl Outputs {
         }
     }
 
+    /// The link's WebRTC and fast mode viewers.
+    pub fn live(&self, show: &str, output: &str) -> Option<Arc<super::live::Slot>> {
+        self.running.lock().get(&(show.to_string(), output.to_string())).map(|r| r.packager.live.clone())
+    }
+
     pub fn stream(&self, show: &str, output: &str) -> Option<Arc<Stream>> {
         self.running.lock().get(&(show.to_string(), output.to_string())).map(|r| r.packager.stream.clone())
     }

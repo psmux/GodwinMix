@@ -4092,6 +4092,17 @@
         "uri_host": {
           "description": "The scheme, host and port, and nothing that could carry a key.",
           "type": "string"
+        },
+        "watch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WatchWays"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a channel's watch link: the ways its address offers viewers and\nthe numbers LL-HLS runs on. Change them with `channel.destination.set`\n`ways` and `part_ms`."
         }
       },
       "required": [
@@ -15555,6 +15566,15 @@
             "null"
           ]
         },
+        "part_ms": {
+          "description": "For a watch link: the LL-HLS part length, 100 to 333 ms and at most\nhalf a segment. 0 takes parts off.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "rendition": {
           "anyOf": [
             {
@@ -15575,6 +15595,16 @@
         "stream": {
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "ways": {
+          "description": "For a watch link: the ways it offers viewers, any of `fast`,\n`webrtc`, `llhls` and `hls`. `hls` is always offered. The other\nsettings on the link's address stay as they are.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
             "null"
           ]
         }
@@ -17909,6 +17939,15 @@
           "minimum": 0,
           "type": "integer"
         },
+        "keyframe_ms": {
+          "description": "How far apart the encoder's keyframes are, the longest of the last\nfew gaps, once two have arrived. A new WebRTC viewer and an HLS\nsegment wait for the next keyframe, so 1000 is best for low delay.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "width": {
           "format": "uint32",
           "minimum": 0,
@@ -19921,6 +19960,36 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "WatchWays": {
+      "description": "The ways a watch link offers, read off its address.",
+      "properties": {
+        "part_ms": {
+          "description": "The length of an LL-HLS part, 0 for none.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "segment_ms": {
+          "description": "The length segments are cut to.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ways": {
+          "description": "`fast`, `webrtc`, `llhls` and `hls`, fastest first, as the address\nnames them. `hls` is always there. A build without WebRTC elements\nleaves `fast` and `webrtc` off the watch page even when named here;\n`core.info` lists the `whep` feature where they work.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ways",
+        "segment_ms",
+        "part_ms"
+      ],
       "type": "object"
     },
     "Zone": {

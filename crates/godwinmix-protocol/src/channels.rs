@@ -152,6 +152,11 @@ pub struct StreamVideo {
     pub height: u32,
     pub fps: f64,
     pub kbps: u32,
+    /// How far apart the encoder's keyframes are, the longest of the last
+    /// few gaps, once two have arrived. A new WebRTC viewer and an HLS
+    /// segment wait for the next keyframe, so 1000 is best for low delay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyframe_ms: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

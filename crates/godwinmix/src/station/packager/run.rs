@@ -24,6 +24,12 @@ pub async fn run() -> Result<()> {
         out.flush()?;
     }
     info!(%addr, "the HLS packager is listening");
+    // Nagle off: the fast mode's small frames cross this port on their way
+    // to the station, and must not wait for an acknowledgement.
+    use axum::serve::ListenerExt;
+    let listener = listener.tap_io(|tcp| {
+        let _ = tcp.set_nodelay(true);
+    });
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
     Ok(())
 }

@@ -75,10 +75,10 @@ impl Session {
         let promise = gst::Promise::new();
         self.bin.emit_by_name::<()>("set-remote-description", &[&remote, &promise]);
         promise.wait();
-        let video = Branch { tee: tees.video, media: "video", payloader: tees.send.payloader, encoding: tees.send.encoding, pt: pts.0 };
+        let video = Branch { tee: tees.video, media: "video", payloader: tees.send.payloader, encoding: tees.send.encoding, pt: pts.0, ssrc: ssrc() };
         self.branch(&video, offer, name)?;
         if let (Some(tee), Some(pt)) = (tees.audio, pts.1) {
-            self.branch(&Branch { tee, media: "audio", payloader: "rtpopuspay", encoding: "OPUS", pt }, offer, name)?;
+            self.branch(&Branch { tee, media: "audio", payloader: "rtpopuspay", encoding: "OPUS", pt, ssrc: ssrc() }, offer, name)?;
         }
         answer(&self.bin)
     }
@@ -89,6 +89,7 @@ impl Session {
         let q = gstutil::queue_time(&format!("{name}-{}q", b.media), 1.0, true).map_err(internal)?;
         let pay = make(b.payloader, &format!("{name}-{}pay", b.media)).map_err(internal)?;
         pay.set_property("pt", u32::from(b.pt));
+        pay.set_property("ssrc", b.ssrc);
         crate::probe::set_int(&pay, "config-interval", -1);
         crate::probe::set_enum(&pay, "aggregate-mode", "zero-latency");
         self.pipeline.add_many([&q, &pay]).map_err(|e| Refusal::internal(e.to_string()))?;
@@ -138,6 +139,19 @@ impl Session {
             let _ = self.pipeline.remove(&el);
         }
     }
+}
+
+/// A random SSRC, named before the answer is made: with NACK on, the
+/// answer groups the retransmissions with the media SSRC, and webrtcbin
+/// knows that only from the codec preferences until media has flowed. An
+/// answer that grouped them with SSRC 0 had Chrome decode every frame into
+/// a stream no track showed.
+fn ssrc() -> u32 {
+    let mut b = [0u8; 4];
+    if getrandom::fill(&mut b).is_err() {
+        b = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(7)).to_le_bytes();
+    }
+    u32::from_le_bytes(b).max(1)
 }
 
 impl Drop for Session {

@@ -1,5 +1,142 @@
 # Where GodwinMix stands
 
+## Low latency watching, 2026-12-18
+
+**Built, on `feat/low-latency-delivery`.** A channel's watch page plays four
+ways and picks the fastest that works: Fast (encoded frames over a WebSocket,
+WebCodecs, an AudioWorklet), WebRTC (WHEP), LL-HLS and HLS. The picker,
+`?mode=`, the remembered pick and the fallback are in `ui/watch/`; the
+server side is `whep/fast` and `whep/live` in the core, the packager's
+`live` slot and the station's `/whep/channel/...` and `/fast/channel/...`
+routes, admitted with the link's HLS key. A link's address chooses its ways
+(`ways=`) and part length (`part_ms=`). How to set it up:
+`docs/how-to/choose-a-delivery-way.md`.
+
+**Measured,** glass to glass with a clock painted into the picture
+(`dev/latency/`), 60 s per way, a debug build, 720p30 with a keyframe a
+second. Median and p95 in ms:
+
+| Way | Loopback | LAN, second machine |
+|---|---|---|
+| Fast | 54.5 / 61.5 | 57.3 / 66.3, again 60.0 / 68.0 |
+| WebRTC | 69.7 / 80.7 | 67.4 / 76.2, again 57.6 / 74.2 |
+| LL-HLS, 200 ms parts | 905 / 907 | 880 / 889 |
+| LL-HLS, 100 ms parts (shipped hold back 0.45 s) | 410 / 420 at 0.3 s | 644 / 660 |
+| HLS, 1 s segments | 3130 / 3137 | 3125 / 3126, again 2878 / 2879 |
+
+Every target (Fast under 120, WebRTC under 200, LL-HLS under 1500) held.
+LL-HLS at a 0.3 s hold back stalled once across the LAN (p95 1821), so the
+page holds back 0.45 s at least. Why each way costs what it does:
+`docs/explanation/delivery-latency.md`.
+
+**Found on the way.** With NACK on, webrtcbin answered with
+`a=ssrc-group:FID 0 <rtx>`: the payloader's SSRC was not known yet, and
+Chrome decoded every frame into a stream no track showed (`readyState` 0).
+Each viewer's payloader now gets a random SSRC that the codec preferences
+name too.
+
+**Tests.** `cargo test -p godwinmix --lib --examples`: 597 passed (the ways
+and the clock source among them). `cargo test -p godwinmix-core --lib`: 1391
+passed, 2 failed: an RTSP replug test passed when run again alone, and
+`replay::tests::real::a_real_angle_holds_whole_seconds_of_its_source`
+fails the same way on the base commit 4dfb99e5, so it is not this branch's.
+The ui harness: 1135 passed, 0 failed, 13 of them the watch page's ways.
+
+After the operator UI ways, the first picture work and the merge of the
+Linux packaging branch: `cargo test -p godwinmix-core --lib` 1393 passed, 1
+failed (the replay test above, also failing on main). `cargo test -p
+godwinmix --lib --examples` 603 passed. The ui harness (`dev/ui-tests.sh`)
+1144 passed, 0 failed, 9 of them the ways on the watch link's tile; on this
+Windows machine the run takes longer than the script's 180 s page limit and
+was run with 900. `cargo test -p godwinmix --tests`: 711 passed, 8 failed.
+Two were unit tests fixed since (603 pass). `hls_channel` failed under load
+and passes alone. Five fail alone on main 4dfb99e5 the same way, so they are
+not this branch's: `channel_feed`, `channel_off`, `direct_restart`,
+`hls_late_picture` and `hls_picture`, each a relay or a converted stream
+that never arrives within its wait on this machine.
+
+**Open.** The fast mode needs HTTPS for WebCodecs on any address but
+`localhost`; on plain http the page plays WebRTC. WebTransport is not built.
+No release build or lossy Wi-Fi was measured. A new WebRTC viewer of a
+channel still waits up to a keyframe interval for its first picture: the
+station cannot ask the encoder for one.
+
+**Ways in the operator UI.** A channel's Watch link tile has "Ways viewers
+can watch": Fast, WebRTC, LL-HLS and HLS ticked as wanted (HLS always, the
+two that need WebRTC elements greyed out on a build without them), each with
+the delay it costs, the LL-HLS part length (100 to 333 ms), and the encoder's
+keyframe interval with a hint that 1 s is best. Behind it,
+`channel.destination.set` takes `ways` and `part_ms` and writes them into
+the link's address beside what it already says; the destination answers
+`watch {ways, segment_ms, part_ms}`, and a channel stream's video says
+`keyframe_ms`, measured by the ingest listener.
+
+**First picture on join.** A watch link keeps the picture since its newest
+keyframe while nobody watches it by WebRTC or Fast, and hands it to the
+pipeline the first such viewer builds, so Fast draws at once. A Fast viewer
+of a `whep/output` with no keyframe kept asks the encoder for one. Measured
+with `dev/latency/first.mjs`, 2 s keyframes, a debug build, the first Fast
+viewer of a link waited 1496 ms median (1103 to 2268) before and 501 ms
+(428 to 644) after, from opening the page to the first frame; at the socket
+the first keyframe came 0.6 to 1.7 s after connecting before and within 42
+ms after. A joining WebRTC viewer is unchanged, 1.9 s median at 2 s
+keyframes. The bench's Chrome now runs with no back and forward cache: with
+it, a page left for about:blank kept its WebSocket open and every join after
+the first found the pipeline built.
+
+## The Linux packages get WebRTC, CMAF, livesync and dav1d elements, 2026-12-18
+
+Ubuntu and Debian do not package gst-plugins-rs, so until 0.3.39 the Linux
+.deb, AppImage and server archives had no `cmafmux`, no `livesync`, no WHIP or
+WHEP plugin elements and no `dav1ddec`. The baseline image now builds them:
+`dev/linux-baseline/build-gst-plugins-rs.sh` compiles dav1d 1.5.5 and, from the
+gst-plugins-rs tag `gstreamer-1.28.10`, rswebrtc (WHIP and WHEP signallers only,
+rustls on ring), webrtchttp, isobmff (where `cmafmux` lives now), livesync and
+dav1d, one cargo run each so every plugin asks for the oldest GStreamer it can.
+GStreamer in the image moves from 1.28.9 to 1.28.10. libnice, DTLS, SRTP and
+`webrtcbin` were already in the runtime and stay required.
+
+* The .deb and the AppImage carry them in the trimmed runtime;
+  `bundle-gstreamer.sh --rust-plugins` fails a baseline build without them.
+* The server archives carry them in `gstreamer-1.0/` beside the mixer, which
+  the mixer adds to GST_PLUGIN_PATH. On the system's GStreamer each loads from
+  its own minimum: `livesync` and `dav1ddec` from 1.20, WHIP and WHEP from 1.22,
+  `cmafmux` from 1.26. So on Ubuntu 22.04 (1.20) the archive's server still
+  lacks WHIP, WHEP and `cmafmux`, on Debian 12 (1.22) and Ubuntu 24.04 (1.24)
+  it lacks `cmafmux`, and on Debian 13 it has all of them. `whep/output` uses
+  `webrtcbin`, which needs `gstreamer1.0-nice` on the server; the docs now say
+  to install it, and `ca-certificates`, without which `whepclientsrc` panics
+  when it is created. The .deb now depends on `ca-certificates`.
+* `dev/check-bundled-elements.sh` makes `webrtcbin`, the nice, DTLS and SRTP
+  elements, the four WHIP and WHEP elements, `cmafmux`, `livesync` and
+  `dav1ddec`, then runs livesync into cmafmux and svtav1enc into dav1ddec. The
+  compat matrix (Ubuntu 22.04 and 24.04, Debian 12 and 13, amd64 and arm64)
+  runs it on the installed .deb, the unpacked AppImage and the server archive
+  on the distribution's GStreamer; the 1.20 server job runs it too, and the
+  Nehalem job makes the new elements under QEMU.
+* The Collect step copied linuxdeploy's two AppImages into the artifact along
+  with GodwinMix's, and v0.3.39 published three linuxdeploy files as release
+  assets. It now takes GodwinMix's AppImage only.
+
+Sizes, 0.3.39 against this branch (MB as the workflow prints them, the
+packages in bytes / 10^6):
+
+| | amd64 before | amd64 after | arm64 before | arm64 after |
+|---|---|---|---|---|
+| trimmed runtime | 148.6 | 169.2 | 124.9 | 141.5 |
+| .deb | 299.4 | 308.4 | 301.9 | 309.8 |
+| AppImage | 336.0 | 344.7 | 332.8 | 340.0 |
+| server archive | 32.4 | 41.2 | 30.3 | 37.8 |
+
+The Linux runtime budget in linux-packages.yml is 175 MB, up from 160: the
+new plugins and libdav1d are 21 MB (rswebrtc 9.4, webrtchttp 6.0, libdav1d
+2.8, isobmff 1.4, livesync 0.6, dav1d 0.5). The official Windows and macOS
+runtimes already carry the Rust plugins inside 160.
+
+Still open: the container image (Debian 13's GStreamer 1.26) carries no
+gst-plugins-rs, so it has no WHIP or WHEP plugin elements, `livesync`,
+`cmafmux` or `dav1ddec`.
+
 ## An intermittent heap corruption on Windows, 2026-10-29
 
 **Found, 2026-10-30.** With Windows Error Reporting set to keep full dumps
@@ -395,9 +532,10 @@ as on any rehearsal), including the macOS standalone check and the Windows
 installer budget: the NSIS installer is 195 MB and the `.msi` 271 MB against
 300, the `.dmg` 224 MB, the AppImage 448 MB and the `.deb` 441 MB.
 
-Still not in the Linux installer: `cmafmux`, `livesync`, the WHIP and WHEP
-plugin elements and `dav1ddec`, which need gst-plugins-rs and dav1d built for
-it. On Windows, WebP needs a WebP plugin the official runtime does not ship.
+On Windows, WebP needs a WebP plugin the official runtime does not ship. The
+Linux gap this section listed (`cmafmux`, `livesync`, the WHIP and WHEP plugin
+elements and `dav1ddec`) is closed in 0.3.40; see the section on Linux WebRTC
+elements above.
 ## Transitions under load, 2026-10-06
 
 Branch `fix/transition-under-load`. The frame rate test for the new

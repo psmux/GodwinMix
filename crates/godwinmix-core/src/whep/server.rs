@@ -5,6 +5,7 @@
 //! three seconds for ICE), and never while a session is taken down, so an
 //! output rebuilding on the mixer thread never waits on a viewer.
 
+use super::fast::Hub;
 use super::params::{VideoSend, WhepParams};
 use super::session::{Session, Tees};
 use super::Refusal;
@@ -37,6 +38,8 @@ struct Viewer {
 pub struct Server {
     pub id: String,
     pub params: WhepParams,
+    /// The fast mode's viewers, on the same tees.
+    pub hub: Arc<Hub>,
     /// What a viewer who has no control token presents instead.
     key: String,
     attached: Mutex<Option<Attached>>,
@@ -50,6 +53,7 @@ impl Server {
         let server = Arc::new(Server {
             id: id.to_string(),
             params,
+            hub: Hub::new(),
             key,
             attached: Mutex::new(None),
             viewers: Mutex::new(BTreeMap::new()),

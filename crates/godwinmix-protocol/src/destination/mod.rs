@@ -80,6 +80,25 @@ pub struct Destination {
     /// `show.output.set` takes it, less the viewer key. Read while it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<crate::shows::HlsOutputParams>,
+    /// For a channel's watch link: the ways its address offers viewers and
+    /// the numbers LL-HLS runs on. Change them with `channel.destination.set`
+    /// `ways` and `part_ms`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<WatchWays>,
+}
+
+/// The ways a watch link offers, read off its address.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WatchWays {
+    /// `fast`, `webrtc`, `llhls` and `hls`, fastest first, as the address
+    /// names them. `hls` is always there. A build without WebRTC elements
+    /// leaves `fast` and `webrtc` off the watch page even when named here;
+    /// `core.info` lists the `whep` feature where they work.
+    pub ways: Vec<String>,
+    /// The length segments are cut to.
+    pub segment_ms: u32,
+    /// The length of an LL-HLS part, 0 for none.
+    pub part_ms: u32,
 }
 
 /// The links of an output served as HLS from the control port, each with
@@ -218,6 +237,7 @@ impl StoredDestination {
             refused: None,
             playback: None,
             params: None,
+            watch: None,
         }
     }
 }

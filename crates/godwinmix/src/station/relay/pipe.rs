@@ -67,7 +67,7 @@ pub async fn upgrade(st: Arc<Station>, ws: WebSocketUpgrade, uri: Uri, headers: 
     ws.on_upgrade(move |client| pump(client, upstream))
 }
 
-async fn pump(client: WebSocket, upstream: Upstream) {
+pub async fn pump(client: WebSocket, upstream: Upstream) {
     let (mut c_tx, mut c_rx) = client.split();
     let (mut u_tx, mut u_rx) = upstream.split();
     let from_client = async {

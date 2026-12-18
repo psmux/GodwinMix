@@ -28,6 +28,9 @@
 mod board;
 pub mod caps;
 mod feed;
+mod live;
+mod live_gop;
+mod live_serve;
 mod flv;
 mod output;
 mod outputs;

@@ -60,6 +60,9 @@ pub fn set(list: &mut [StoredDestination], req: &SetDestinationRequest) -> Resul
     if let Some(ask) = &req.rendition {
         wanted.rendition = rendition(ask.as_ref(), &wanted.id)?;
     }
+    if req.ways.is_some() || req.part_ms.is_some() {
+        wanted.server = super::watch::merge(p, &wanted.server, req.ways.as_deref(), req.part_ms)?;
+    }
     check(p, &wanted)?;
     *d = wanted;
     Ok(())

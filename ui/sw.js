@@ -26,7 +26,7 @@ const OFFLINE = "offline.html";
 
 /** Never through the worker, at any depth: the protocol, media, metrics, plugins, dev pages. */
 export const NEVER = [
-  "/api", "/rpc", "/ws", "/mcp", "/metrics", "/mjpeg", "/pcm", "/opus", "/whep", "/whip",
+  "/api", "/rpc", "/ws", "/mcp", "/metrics", "/mjpeg", "/pcm", "/opus", "/whep", "/whip", "/fast",
   "/hls", "/plugins", "/presets", "/test", "/legacy", "/sw.js",
 ];
 

@@ -9,6 +9,23 @@ import { toast, errorToast } from "../../shell/toast.js";
 import { brandMark } from "./brands.js";
 import { field, streamChoice } from "./fields.js";
 import { tileState, isLive, recordName, fmtBytes, fmtUptime } from "./model.js";
+import { waysEditor, waysServer } from "./watch-ways.js";
+
+/** Whether this build carries WebRTC, which Fast and WebRTC watching need. */
+export async function hasRtc(client) {
+  const info = await client.call("core.info", {}).catch(() => null);
+  return ((info && info.features) || []).includes("whep");
+}
+
+/** The ways section in `box`, once the build's abilities are known. */
+function waysIn(view, box, opts) {
+  const made = { editor: null };
+  hasRtc(view.client).then((rtc) => {
+    made.editor = waysEditor({ ...opts, rtc });
+    box.replaceChildren(made.editor.node);
+  });
+  return made;
+}
 
 /** The two tiles, in the order the pickers show them. */
 export const LOCAL = [
@@ -30,6 +47,7 @@ export function localParams(id, channel, v = {}) {
   const params = { id: channel.id, platform: id, enabled: true };
   const folder = String(v.folder || "").trim();
   if (id === "file" && folder) params.server = folder;
+  if (id === "hls" && v.ways) params.server = v.ways;
   if (v.stream && v.stream !== "*") params.stream = v.stream;
   return params;
 }
@@ -57,13 +75,17 @@ export function addLocal(view, channel, id) {
   const folder = id === "file" ? field("Folder on the mixer", { placeholder: "Videos/GodwinMix in the mixer's home folder", mono: true, note: "Left empty, the recordings folder. A new file starts every time the stream goes live." }) : null;
   const stream = streamChoice(channel, "*");
   const start = el("button.btn.primary", { text: id === "file" ? "Start recording" : "Make the link" });
-  const body = el("div.chn-dform", {}, [head(id, channel), folder && folder.node, stream && stream.node]);
+  const waysBox = el("div");
+  const ways = id === "hls" ? waysIn(view, waysBox, { channel, stream: "*" }) : null;
+  const body = el("div.chn-dform", {}, [head(id, channel), folder && folder.node, stream && stream.node, waysBox]);
   const m = modal({ title: `${p.title}: ${channel.name}`, body, footer: [el("button.btn", { text: "Cancel", onclick: () => m.close() }), start] });
   on(body, "keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); start.click(); } });
   start.onclick = async () => {
+    const asked = ways && ways.editor ? ways.editor.value() : null;
+    if (asked && asked.error) return toast({ kind: "warning", text: asked.error });
     start.disabled = true;
     try {
-      view.accept(await view.client.call("channel.destination.add", localParams(id, channel, { folder: folder && folder.value(), stream: stream && stream.value() })));
+      view.accept(await view.client.call("channel.destination.add", localParams(id, channel, { folder: folder && folder.value(), stream: stream && stream.value(), ways: asked && waysServer(asked) })));
     } catch (e) {
       errorToast(e, p.title);
       start.disabled = false;
@@ -85,11 +107,14 @@ export function editLocal(view, channel, dest) {
   const where = dest.platform === "file" ? el("p.chn-dim", { text: dest.file ? `${dest.file.open ? "Writing" : "Last file"}: ${dest.file.path}` : `Saves to ${dest.uri_host || "the recordings folder"}.` }) : null;
   const card = el("div");
   if (dest.platform === "hls") import("./watch.js").then((w) => card.appendChild(w.watchCard(view, channel, dest).node));
+  const waysBox = el("div");
+  const ways = dest.platform === "hls" ? waysIn(view, waysBox, { channel, stream: dest.stream, watch: dest.watch }) : null;
+  const save = ways ? el("button.btn.primary", { text: "Save the ways", onclick: () => saveWays(view, channel, dest, ways.editor, save) }) : null;
   const remove = el("button.btn.danger", { text: "Remove" });
   const m = modal({
     title: dest.label || p.title,
-    body: el("div.chn-dform", {}, [el("div.chn-dhead", {}, [brandMark(dest.platform, 48), status]), where, card]),
-    footer: [remove, el("span.grow"), el("button.btn", { text: "Close", onclick: () => m.close() })],
+    body: el("div.chn-dform", {}, [el("div.chn-dhead", {}, [brandMark(dest.platform, 48), status]), where, card, waysBox]),
+    footer: [remove, el("span.grow"), save, el("button.btn", { text: "Close", onclick: () => m.close() })],
   });
   const what = dest.platform === "file" ? "Stop recording? The files already written stay where they are." : "Take the watch link down? Anyone watching loses the picture.";
   remove.onclick = async () => {
@@ -102,4 +127,19 @@ export function editLocal(view, channel, dest) {
     }
   };
   return m;
+}
+
+/** Send a link's ways. Viewers already watching keep their way until they reload. */
+async function saveWays(view, channel, dest, editor, button) {
+  if (!editor) return;
+  const asked = editor.value();
+  if (asked.error) return toast({ kind: "warning", text: asked.error });
+  button.disabled = true;
+  try {
+    view.accept(await view.client.call("channel.destination.set", { id: channel.id, destination: dest.id, ...asked }));
+    toast({ text: "Ways saved. A viewer who opens the page now gets them." });
+  } catch (e) {
+    errorToast(e, "Ways viewers can watch");
+  }
+  button.disabled = false;
 }

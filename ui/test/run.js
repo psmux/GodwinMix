@@ -24,6 +24,7 @@ import { dockPanelTests } from "./dock-panels.js";
 import { welcomeStepTests } from "./welcome.js";
 import { channelTests } from "./channels.js";
 import { liveboxTests } from "./channels-livebox.js";
+import { watchWayTests } from "./watch-ways.js";
 import { renditionTests } from "./renditions.js";
 import { menubarTests } from "./menubar.js";
 import { touchTests } from "./touch.js";
@@ -3040,6 +3041,12 @@ tileLevelTests(test, eq, ok)
   .catch((e) => {
     failed += 1;
     line("fail", "the Livebox suite threw: " + e.message);
+    console.error(e);
+  })
+  .then(() => watchWayTests(test, eq, ok))
+  .catch((e) => {
+    failed += 1;
+    line("fail", "the watch page ways suite threw: " + e.message);
     console.error(e);
   })
   .then(() => renditionTests(test, eq, ok))

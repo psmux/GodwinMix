@@ -78,7 +78,7 @@ and `data.allowed`.
       "name": "main", "state": "live", "since_ms": 1790700583138, "from": "127.0.0.1:52616",
       "key": "key-1",
       "protocol": "srt",
-      "video": { "codec": "h264", "width": 1280, "height": 720, "fps": 29.95, "kbps": 2542 },
+      "video": { "codec": "h264", "width": 1280, "height": 720, "fps": 29.95, "kbps": 2542, "keyframe_ms": 2000 },
       "audio": { "codec": "aac", "channels": 1, "sample_rate": 44100, "kbps": 70 },
       "source": "sunday-service-main",
       "dropped_gops": 0
@@ -105,7 +105,7 @@ and `data.allowed`.
 | `streams[].key` | The id of the key that let it in |
 | `streams[].protocol` | How it arrived: `rtmp`, `rtmps`, `srt` or `whip`, or `pull` for a stream the channel pulled itself |
 | `feed` | What gives the channel its picture and how that is going. See [The feed](#the-feed) |
-| `streams[].video`, `.audio` | Read from the codec sequence headers and the byte rate. `fps` and `kbps` are measured over the last second |
+| `streams[].video`, `.audio` | Read from the codec sequence headers and the byte rate. `fps` and `kbps` are measured over the last second. `keyframe_ms` is how far apart the encoder's keyframes are, the longest of the last four gaps, once two keyframes have come; a new WebRTC viewer and every HLS segment wait for the next one, so 1000 is best for low delay |
 | `streams[].source` | The mixer source it feeds, `<app>-<stream>` |
 | `streams[].dropped_gops` | Whole GOPs readers of this stream lost by falling behind, this session. A reader that falls behind loses from the front of its queue and starts again at the next keyframe; the publisher is never slowed |
 | `streams[].relay` | Where a mixer on this machine reads the stream: the listener's own port on loopback, `127.0.0.1:<rtmp port>`. Any show under a station adds the stream as a source with `source.add {type: "ingest/rtmp", relay, stream: "<app>/<name>"}`, and every show that does reads the one stream the station received. Absent while nothing is live |
@@ -644,6 +644,29 @@ request written out (`{"video": {"height": 480, "bitrate_kbps": 1400}}`), as
 is kept. An empty key clears it, which only `custom` allows. `rendition: null`
 or `{"preset": "copy"}` goes back to sending the stream as it arrives. Moving a
 destination to another platform is a remove and an add.
+
+A watch link (`hls`) also takes:
+
+| Param | | |
+|---|---|---|
+| `ways` | optional | the ways viewers may watch it: any of `fast`, `webrtc`, `llhls` and `hls`. `hls` is always offered. All four leaves `ways=` off the address |
+| `part_ms` | optional | the LL-HLS part length, 100 to 333 ms and at most half a segment. 0 takes parts off |
+
+They are written into the link's `hls://` address beside what it already
+says, so a viewer key or a segment length set with `server` stays. A word
+that is not a way is refused with `data.ways` listing them; a part out of
+range with `data.min` and `data.max`. Sent to any other destination, they are
+refused with `data.field` set to `ways`.
+
+A watch link's entry in `destinations[]` says what its address offers:
+
+```json
+"watch": {"ways": ["fast", "webrtc", "llhls", "hls"], "segment_ms": 1000, "part_ms": 200}
+```
+
+`ways` is what the address names. A build without WebRTC elements (no
+`whep` in `core.info`'s `features`) leaves `fast` and `webrtc` off the watch
+page even when they are named.
 
 ### Converting a destination
 

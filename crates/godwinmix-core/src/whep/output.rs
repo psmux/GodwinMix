@@ -14,7 +14,7 @@
 
 use super::params::{video_send, WhepParams};
 use super::server::Server;
-use super::tees::{opus_branch, tee};
+use super::tees::{annex_b, opus_branch, tee};
 use crate::config::{OutputConfig, Params};
 use crate::gstutil::make;
 use crate::plugin::output::{Output, OutputCtx, OutputProvide};
@@ -94,12 +94,17 @@ impl Output for WhepOutput {
             ctx.pipeline.add(&p).context("adding the WHEP parser")?;
             chain.push(p);
         }
+        if let Some(f) = annex_b(send.encoding, &format!("whep-{id}-vbs-{gen}"))? {
+            ctx.pipeline.add(&f).context("adding the WHEP byte stream filter")?;
+            chain.push(f);
+        }
         ctx.pipeline.add(&vtee).context("adding the WHEP video tee")?;
         chain.push(vtee.clone());
         gst::Element::link_many(&chain).context("linking the programme video to the WHEP tee")?;
         let atee = opus_branch(ctx.pipeline, audio, &format!("whep-{id}-{gen}"))?;
         let server = self.server.get_or_insert_with(|| Server::new(&self.id, self.params.clone(), self.key.clone())).clone();
         server.attach(ctx.pipeline, &vtee, Some(&atee), send);
+        super::fast::tap::taps(ctx.pipeline, send.encoding, &vtee, Some(&atee), &server.hub, &format!("whep-{id}-fast-{gen}"))?;
         super::publish(server);
         Ok(())
     }
