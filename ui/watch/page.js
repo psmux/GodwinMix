@@ -28,7 +28,9 @@ const picker = document.getElementById("watch-way");
 const figure = document.getElementById("watch-behind");
 const enc = encodeURIComponent;
 
+const log = [];
 function say(text) {
+  if (text) log.push(`${new Date().toISOString().slice(11, 23)} ${text}`);
   note.textContent = text;
   note.hidden = !text;
 }
@@ -50,7 +52,10 @@ async function start(pick) {
   const mine = ++session;
   playing?.stop();
   playing = null;
-  const can = abilities({ ...window, nativeHls: video.canPlayType("application/vnd.apple.mpegurl") !== "" });
+  const w = window;
+  const globals = { MediaSource: w.MediaSource, ManagedMediaSource: w.ManagedMediaSource, RTCPeerConnection: w.RTCPeerConnection };
+  Object.assign(globals, { VideoDecoder: w.VideoDecoder, EncodedVideoChunk: w.EncodedVideoChunk, WebSocket: w.WebSocket });
+  const can = abilities({ ...globals, nativeHls: video.canPlayType("application/vnd.apple.mpegurl") !== "" });
   const order = plan(pick, offer.ways, can);
   for (const way of order) {
     if (mine !== session) return;
@@ -144,6 +149,6 @@ document.addEventListener("visibilitychange", () => {
   else clearTimeout(timer);
 });
 window.addEventListener("online", () => start(picker.value));
-window.gmxWatch = { start: (w) => start(normal(w) || "auto"), playing: () => stage.dataset.playing, behind: () => playing?.behind() };
+window.gmxWatch = { log, now: () => playing, start: (w) => start(normal(w) || "auto"), playing: () => stage.dataset.playing, behind: () => playing?.behind() };
 boot();
 refresh();

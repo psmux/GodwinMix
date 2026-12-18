@@ -20,6 +20,7 @@ pub struct Branch<'a> {
     pub payloader: &'static str,
     pub encoding: &'static str,
     pub pt: u8,
+    pub ssrc: u32,
 }
 
 pub fn webrtcbin(name: &str, params: &WhepParams) -> Result<gst::Element, Refusal> {
@@ -69,7 +70,8 @@ pub fn prefer(bin: &gst::Element, index: usize, offer: &str, b: &Branch<'_>) {
         .field("media", b.media)
         .field("encoding-name", b.encoding)
         .field("payload", i32::from(b.pt))
-        .field("clock-rate", rate);
+        .field("clock-rate", rate)
+        .field("ssrc", b.ssrc);
     // The profile is left to the stream: a payloader held to the offer's
     // profile refuses a programme encoded in another one, and the answer
     // then says what is actually sent.

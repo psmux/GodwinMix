@@ -18,6 +18,7 @@ function gathered(pc, ms) {
 
 /** Hold every receiver to the least delay it supports. */
 export function tighten(receivers) {
+  if (new URLSearchParams(location.search).get("tight") === "0") return;
   for (const r of receivers) {
     if ("jitterBufferTarget" in r) r.jitterBufferTarget = 0;
     if ("playoutDelayHint" in r) r.playoutDelayHint = 0;
@@ -53,7 +54,9 @@ export async function playWebrtc(video, url, { offset, fail }) {
   pc.ontrack = (e) => {
     stream.addTrack(e.track);
     tighten(pc.getReceivers());
-    video.srcObject = stream;
+    // A new stream each time: the answer names no stream, and a <video>
+    // given a stream before its video track arrived may never show it.
+    video.srcObject = new MediaStream(stream.getTracks());
     video.play().catch(() => {});
   };
   let location = "";
@@ -103,5 +106,5 @@ export async function playWebrtc(video, url, { offset, fail }) {
     video.srcObject = null;
     if (location) fetch(new URL(location, url).href + new URL(url).search, { method: "DELETE" }).catch(() => {});
   };
-  return { stop, behind: () => last };
+  return { stop, behind: () => last, pc };
 }
