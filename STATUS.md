@@ -42,6 +42,19 @@ passed, 2 failed: an RTSP replug test passed when run again alone, and
 fails the same way on the base commit 4dfb99e5, so it is not this branch's.
 The ui harness: 1135 passed, 0 failed, 13 of them the watch page's ways.
 
+After the operator UI ways, the first picture work and the merge of the
+Linux packaging branch: `cargo test -p godwinmix-core --lib` 1393 passed, 1
+failed (the replay test above, also failing on main). `cargo test -p
+godwinmix --lib --examples` 603 passed. The ui harness (`dev/ui-tests.sh`)
+1144 passed, 0 failed, 9 of them the ways on the watch link's tile; on this
+Windows machine the run takes longer than the script's 180 s page limit and
+was run with 900. `cargo test -p godwinmix --tests`: 711 passed, 8 failed.
+Two were unit tests fixed since (603 pass). `hls_channel` failed under load
+and passes alone. Five fail alone on main 4dfb99e5 the same way, so they are
+not this branch's: `channel_feed`, `channel_off`, `direct_restart`,
+`hls_late_picture` and `hls_picture`, each a relay or a converted stream
+that never arrives within its wait on this machine.
+
 **Open.** The fast mode needs HTTPS for WebCodecs on any address but
 `localhost`; on plain http the page plays WebRTC. WebTransport is not built.
 No release build or lossy Wi-Fi was measured. A new WebRTC viewer of a
