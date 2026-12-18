@@ -35,6 +35,10 @@ const flags = [
   "--disable-features=WebRtcHideLocalIpsWithMdns",
 ];
 if (!args.includes("--headed")) flags.push("--headless=new");
+// WebCodecs and AudioWorklet need a secure context, which plain http on a
+// LAN address is not. A real page is served over HTTPS; the bench says so
+// to Chrome instead of setting up a certificate.
+flags.push(`--unsafely-treat-insecure-origin-as-secure=${new URL(url).origin}`);
 const browser = spawn(chrome, [...flags, "about:blank"], { stdio: "ignore" });
 
 async function page() {
