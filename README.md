@@ -84,6 +84,8 @@ Studio mode, transitions, graphics, every destination at once, and a stream that
 
 More of the app, with narration: [the website tour](https://godwinmix.ripeflow.com/).
 
+Guides on the website: [coming from vMix](https://godwinmix.ripeflow.com/vmix-alternative/), [coming from OBS](https://godwinmix.ripeflow.com/obs-alternative/), [multistreaming](https://godwinmix.ripeflow.com/multistreaming-software/), [church services](https://godwinmix.ripeflow.com/church-live-streaming-software/) and [running it as a streaming server](https://godwinmix.ripeflow.com/server/).
+
 
 ## Then go further: tell it what you want
 
