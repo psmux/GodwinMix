@@ -45,7 +45,11 @@
 //! needs none of that, works in every browser and in the Tauri webview on all
 //! three desktop platforms, and keeps deployment to a single port.
 //!
-//! For picking which camera goes live, a 960x540 mosaic at 8 fps is enough.
+//! For picking which camera goes live, a 960x540 mosaic at 8 fps is enough,
+//! and that is what is configured. Its tiles are made at 480 by 270; a client
+//! asking for a wider sheet or a wider armed scene gets wider tiles, in steps
+//! up to 1920 by 1080 (`tile_width_for`), so a monitor is as sharp as the
+//! screen it is on and a source pays for that only while somebody looks.
 //! Audio is covered separately by the level meters on the program bus. The
 //! transport is deliberately behind a narrow interface so a WebRTC path can
 //! replace it later without touching the mixer.
@@ -102,8 +106,26 @@ pub const PREVIEW_CELL: &str = "__preview__";
 pub const RATE_HOLD: Duration = Duration::from_secs(30);
 
 const MIN_MOSAIC_WIDTH: i32 = 160;
-const MAX_MOSAIC_WIDTH: i32 = 1920;
+/// The whole sheet. Twice the widest picture, so a page on a large or high
+/// density screen can have two monitors at full detail out of one sheet.
+const MAX_MOSAIC_WIDTH: i32 = 3840;
+/// One picture on its own: the armed scene, or one tile. A 1080p canvas is
+/// the most a monitor can show of it, and more would cost every source a
+/// bigger scale for nothing.
+pub const MAX_PICTURE_WIDTH: i32 = 1920;
 const MAX_MOSAIC_FPS: i32 = 30;
+
+/// The widths a tile is made at. A tile is every source's thumbnail end, the
+/// programme return and the pictures the preview is composited from, so its
+/// size is the detail every monitor has. Steps rather than any width, so a
+/// panel dragged a few pixels never rebuilds the mosaic; the smallest is the
+/// thumbnail the tray has always had.
+const TILE_STEPS: [i32; 4] = [THUMB_WIDTH, 960, 1280, MAX_PICTURE_WIDTH];
+
+/// The smallest step that shows `wanted` pixels across without scaling up.
+pub fn tile_width_for(wanted: i32) -> i32 {
+    TILE_STEPS.iter().copied().find(|w| *w >= wanted).unwrap_or(MAX_PICTURE_WIDTH)
+}
 
 /// What one client wants out of the mosaic. The pipeline is built at the
 /// highest of each field over every live subscription, so one agent asking for
@@ -130,6 +152,23 @@ pub struct MultiviewShape {
     pub fps: i32,
     pub width: i32,
     pub height: i32,
+    /// The width every tile is made at (`tile_width_for`). Like the rate, a
+    /// new one is a new mosaic: the thumbnail ends are made at it.
+    pub tile: i32,
+}
+
+impl MultiviewShape {
+    /// A shape with the smallest tiles, which is what the mosaic had before
+    /// tiles followed the monitors.
+    pub fn at(fps: i32, width: i32, height: i32) -> Self {
+        Self { fps, width, height, tile: THUMB_WIDTH }
+    }
+
+    /// The tile's width and height, 16 by 9 as a thumbnail always was.
+    pub fn tile_size(&self) -> (i32, i32) {
+        let w = even(self.tile.max(16));
+        (w, even(w * THUMB_HEIGHT / THUMB_WIDTH).max(2))
+    }
 }
 
 /// What the handle asks the mixer to do. The mixer owns the pipeline because
@@ -267,7 +306,23 @@ impl Shared {
         // asking for the default lost to any client asking for less.
         let fps = subs.iter().map(|(_, r)| if r.fps <= 0 { self.cfg.fps } else { r.fps }).max().unwrap_or(0);
         let width = subs.iter().map(|(_, r)| if r.width <= 0 { self.cfg.width } else { r.width }).max().unwrap_or(0);
-        Some(self.shape_of(MultiviewRequest { fps, width }))
+        drop(subs);
+        let shape = self.shape_of(MultiviewRequest { fps, width });
+        Some(MultiviewShape { tile: self.tile_wanted(shape.width), ..shape })
+    }
+
+    /// The tile the monitors add up to: half the sheet, which is a cell on a
+    /// mosaic of two or more, or the armed scene's own width when somebody
+    /// watches it wider. A full canvas preview counts as the widest picture.
+    fn tile_wanted(&self, mosaic_width: i32) -> i32 {
+        let preview = self
+            .preview_subs
+            .lock()
+            .iter()
+            .map(|(_, r)| if r.full { MAX_PICTURE_WIDTH } else if r.width <= 0 { self.cfg.width / 2 } else { r.width })
+            .max()
+            .unwrap_or(0);
+        tile_width_for((mosaic_width / 2).max(preview))
     }
 
     /// The shape to build or keep: what is asked, except that a running
@@ -279,10 +334,11 @@ impl Shared {
         let running = if self.built.load(Ordering::Acquire) { *self.shape.lock() } else { None };
         let mut slower = self.slower_since.lock();
         match running {
-            Some(running) if asked.fps < running.fps => {
+            Some(running) if asked.fps < running.fps || asked.tile < running.tile => {
                 let (since, _) = *slower.get_or_insert((tokio::time::Instant::now(), false));
                 if since.elapsed() < RATE_HOLD {
-                    return Some(MultiviewShape { fps: running.fps, ..asked });
+                    let fps = asked.fps.max(running.fps);
+                    return Some(MultiviewShape { fps, tile: asked.tile.max(running.tile), ..asked });
                 }
                 Some(asked)
             }
@@ -304,7 +360,7 @@ impl Shared {
             ((width as i64 * self.cfg.height.max(1) as i64) / self.cfg.width.max(1) as i64) as i32,
         )
         .max(2);
-        MultiviewShape { fps, width, height }
+        MultiviewShape::at(fps, width, height)
     }
 
     /// Ask the mixer for the shape the live subscriptions add up to, if that
@@ -371,7 +427,7 @@ impl Shared {
         }
         let width = subs.iter().map(|(_, r)| if r.width <= 0 { self.cfg.width / 2 } else { r.width }).max().unwrap_or(0);
         let width = even(if width <= 0 { self.cfg.width / 2 } else { width }
-            .clamp(MIN_MOSAIC_WIDTH, MAX_MOSAIC_WIDTH));
+            .clamp(MIN_MOSAIC_WIDTH, MAX_PICTURE_WIDTH));
         let height = even(
             ((width as i64 * self.cfg.height.max(1) as i64) / self.cfg.width.max(1) as i64) as i32,
         )
@@ -779,10 +835,10 @@ impl Drop for MultiviewSubscription {
     }
 }
 
-/// What a tile is scaled to before the mosaic places it: thumbnail sized raw
-/// video at whatever rate it comes. See `Multiview::add_tile_with`.
-fn tile_caps() -> gst::Caps {
-    let mut caps = CanvasCaps::video_at(THUMB_WIDTH, THUMB_HEIGHT, gst::Fraction::new(1, 1));
+/// What a tile is scaled to before the mosaic places it: raw video at the
+/// mosaic's tile size, at whatever rate it comes. See `Multiview::add_tile_with`.
+fn tile_caps(tile: (i32, i32)) -> gst::Caps {
+    let mut caps = CanvasCaps::video_at(tile.0, tile.1, gst::Fraction::new(1, 1));
     if let Some(s) = caps.make_mut().structure_mut(0) {
         s.remove_field("framerate");
     }
@@ -817,6 +873,8 @@ pub struct Multiview {
     /// A new size is new caps here; see `resize`.
     out_caps: gst::Element,
     tiles: Vec<Tile>,
+    /// The width every tile is made at (`MultiviewShape::tile`).
+    tile: i32,
     grid: Grid,
     /// Held so the bus watch for this pipeline dies with it.
     watch: Option<gstutil::BusWatch>,
@@ -924,6 +982,7 @@ impl Multiview {
             compositor,
             out_caps: vcaps,
             tiles: Vec::new(),
+            tile: shape.tile,
             grid: Grid::for_tiles(1, shape.width, shape.height),
             watch: None,
         };
@@ -1029,7 +1088,7 @@ impl Multiview {
         // The caps carry no rate for the same reason; the compositor takes
         // the newest frame each time it draws, whatever rate it came at.
         let scale = make("videoscale", &format!("mv-scale-{tag}"))?;
-        let caps = gstutil::capsfilter(&format!("mv-caps-{tag}"), &tile_caps())?;
+        let caps = gstutil::capsfilter(&format!("mv-caps-{tag}"), &tile_caps(self.shape().tile_size()))?;
 
         // `allow-not-linked` so the preview taking a branch, or giving one
         // back, is nothing to the tile: the mosaic keeps drawing whatever
@@ -1123,6 +1182,7 @@ impl Multiview {
     /// the programme return are made at the mosaic's rate.
     pub fn resize(&mut self, shape: MultiviewShape) -> Result<()> {
         anyhow::ensure!(shape.fps == self.cfg.fps, "a new rate needs a new mosaic, not a resize");
+        anyhow::ensure!(shape.tile == self.tile, "a new tile size needs a new mosaic, not a resize");
         if shape == self.shape() {
             return Ok(());
         }
@@ -1178,6 +1238,7 @@ impl Multiview {
         crate::observe::laps::mark("old preview off");
         let mut built =
             preview::ScenePreview::build(&self.pipeline, shape, publish, self.cfg.jpeg_quality as i32)?;
+        built.set_tile_size(self.shape().tile_size());
         crate::observe::laps::mark("preview compositor built");
         built.borrow_layers(self.shared.overlay.lock().clone());
         // A tile of its own on the mosaic, so an operator watching the sheet
@@ -1319,7 +1380,7 @@ impl Multiview {
     }
 
     pub fn shape(&self) -> MultiviewShape {
-        MultiviewShape { fps: self.cfg.fps, width: self.cfg.width, height: self.cfg.height }
+        MultiviewShape { fps: self.cfg.fps, width: self.cfg.width, height: self.cfg.height, tile: self.tile }
     }
 
     /// Everything the UI needs to draw clickable regions over the video.
@@ -1690,7 +1751,7 @@ mod tests {
 
         // A wider one rebuilds, and the mosaic follows the highest request.
         let c = h.subscribe(MultiviewRequest { fps: 12, width: 1280 });
-        assert_eq!(h.wanted().unwrap(), MultiviewShape { fps: 12, width: 1280, height: 720 });
+        assert_eq!(h.wanted().unwrap(), MultiviewShape { fps: 12, width: 1280, height: 720, tile: 960 });
         assert!(matches!(seen.lock()[1], Demand::Build(s) if s.width == 1280));
         h.mark_built(h.wanted());
 
@@ -1778,7 +1839,7 @@ mod tests {
 
         // A narrower or wider ask still changes the width at once, at the held rate.
         let wide = h.subscribe(MultiviewRequest { fps: 0, width: 1280 });
-        assert_eq!(h.wanted().unwrap(), MultiviewShape { fps: 25, width: 1280, height: 720 });
+        assert_eq!(h.wanted().unwrap(), MultiviewShape { fps: 25, width: 1280, height: 720, tile: 960 });
         drop(wide);
         h.mark_built(h.wanted());
         let asked = seen.lock().len();
@@ -2792,8 +2853,8 @@ mod tests {
     #[tokio::test]
     async fn a_request_is_clamped_and_keeps_the_configured_aspect() {
         let h = handle();
-        let s = h.shared.shape_of(MultiviewRequest { fps: 240, width: 4096 });
-        assert_eq!((s.width, s.height, s.fps), (1920, 1080, MAX_MOSAIC_FPS));
+        let s = h.shared.shape_of(MultiviewRequest { fps: 240, width: 8192 });
+        assert_eq!((s.width, s.height, s.fps), (3840, 2160, MAX_MOSAIC_FPS));
         let s = h.shared.shape_of(MultiviewRequest { fps: -1, width: 1 });
         assert_eq!((s.width, s.height), (MIN_MOSAIC_WIDTH, 90));
         assert_eq!(s.fps, MultiviewConfig::default().fps);
@@ -2801,5 +2862,54 @@ mod tests {
         let s = h.shared.shape_of(MultiviewRequest { fps: 0, width: 641 });
         assert_eq!(s.width % 2, 0);
         assert_eq!(s.height % 2, 0);
+    }
+
+    #[test]
+    fn a_tile_is_the_smallest_step_that_does_not_scale_up() {
+        assert_eq!(tile_width_for(0), THUMB_WIDTH);
+        assert_eq!(tile_width_for(480), 480);
+        assert_eq!(tile_width_for(481), 960);
+        assert_eq!(tile_width_for(1100), 1280);
+        assert_eq!(tile_width_for(1600), 1920);
+        assert_eq!(tile_width_for(7680), MAX_PICTURE_WIDTH, "never past the widest picture");
+        assert_eq!(MultiviewShape::at(8, 960, 540).tile_size(), (THUMB_WIDTH, THUMB_HEIGHT));
+        let wide = MultiviewShape { tile: 1920, ..MultiviewShape::at(8, 960, 540) };
+        assert_eq!(wide.tile_size(), (1920, 1080));
+    }
+
+    /// The tiles follow the monitors: the configured mosaic keeps the small
+    /// thumbnail, a wider sheet or a wide armed scene asks for more, and the
+    /// widest picture is the cap however wide anybody asks.
+    #[tokio::test]
+    async fn the_tiles_follow_the_widest_monitor_up_to_1080p() {
+        let h = handle();
+        let _base = h.subscribe(MultiviewRequest::configured());
+        assert_eq!(h.shared.asked().unwrap().tile, THUMB_WIDTH, "the configured mosaic keeps its thumbnails");
+        let sheet = h.subscribe(MultiviewRequest { fps: 0, width: 1920 });
+        assert_eq!(h.shared.asked().unwrap().tile, 960, "a cell of a 1920 sheet");
+        let preview = h.subscribe_preview(PreviewRequest { fps: 8, width: 1600, full: false });
+        assert_eq!(h.shared.asked().unwrap().tile, 1920, "the armed scene at 1600 pixels across");
+        let preview_shape = h.preview_wanted(&CanvasCaps::new(&Default::default())).unwrap();
+        assert_eq!(preview_shape.width, 1600);
+        let huge = h.subscribe_preview(PreviewRequest { fps: 8, width: 7680, full: false });
+        assert_eq!(h.shared.asked().unwrap().tile, MAX_PICTURE_WIDTH);
+        let capped = h.preview_wanted(&CanvasCaps::new(&Default::default())).unwrap();
+        assert_eq!(capped.width, MAX_PICTURE_WIDTH, "the armed scene is never composited wider than 1080p");
+        drop((huge, preview, sheet));
+        assert_eq!(h.shared.asked().unwrap().tile, THUMB_WIDTH, "the small thumbnails again once nobody looks wide");
+    }
+
+    /// A new tile size is a new mosaic, as a new rate is: the thumbnail ends
+    /// are made at it, so it cannot change in place.
+    #[tokio::test]
+    async fn a_new_tile_size_is_not_a_resize() {
+        init();
+        let h = handle();
+        let shape = default_shape(&h);
+        let mut mv = Multiview::build(&h, shape, &fake_proxy("tile-resize")).unwrap();
+        assert!(mv.resize(MultiviewShape { width: 1280, height: 720, ..shape }).is_ok());
+        let err = mv.resize(MultiviewShape { tile: 1920, ..mv.shape() }).unwrap_err();
+        assert!(err.to_string().contains("tile size"), "{err}");
+        assert_eq!(mv.shape().tile, THUMB_WIDTH);
     }
 }

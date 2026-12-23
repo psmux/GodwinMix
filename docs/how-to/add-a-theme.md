@@ -6,6 +6,23 @@ preprocessor and no JavaScript in it. Copy a file, change some colours, done.
 If you only want to change some colours on one install, you do not need a
 theme at all: paste your own stylesheet in Settings, as the next section shows.
 
+## The themes there are
+
+| Theme | File | What it is |
+|---|---|---|
+| Studio (default) | `ui/themes/premium.css` | near black surfaces with a cool tint, hairlines, Inter, one strong Take, glowing tally frames, picture cards for scenes |
+| Classic dark | `ui/themes/dark.css` | the look before Studio: neutral greys, bordered buttons |
+| Light, High contrast, Follow the system | `light.css`, `high-contrast.css`, `system.css` | as named |
+
+Settings, Theme switches between them, and the choice is remembered per
+device. A device that had chosen Light, High contrast or Follow the system
+keeps it; one that never chose opens on Studio.
+
+Studio is the one theme that carries structure as well as custom properties.
+Every such rule is scoped to `:root[data-theme="premium"]`, so it does nothing
+under any other theme. Its typeface, Inter, ships in `ui/fonts/` under the SIL
+Open Font License (`ui/fonts/OFL.txt`); nothing is fetched from the internet.
+
 ## Four steps
 
 1. Copy `ui/themes/dark.css` to `ui/themes/midnight.css`.

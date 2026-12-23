@@ -39,9 +39,13 @@ pub use boundary::guard_timeline;
 #[cfg(all(test, not(unix)))]
 mod pipe_tests;
 
-/// Thumbnails are produced at a fixed size in the input pipeline. The
-/// multiview compositor scales each one to whatever its cell happens to be, so
-/// adding or removing a source never rebuilds an input pipeline.
+/// The smallest size a thumbnail is produced at in the input pipeline, and the
+/// size a source built with no mosaic to go by starts at. The mosaic makes
+/// its tiles at a size that follows the monitors watching it
+/// (`multiview::tile_width_for`, 1920 at most) and fits every thumbnail end to
+/// it (`fit_thumb_end`). The multiview compositor scales each one to whatever
+/// its cell happens to be, so adding or removing a source never rebuilds an
+/// input pipeline.
 pub const THUMB_WIDTH: i32 = 480;
 pub const THUMB_HEIGHT: i32 = 270;
 /// How long an armed restart may stand before the next one takes it over.
@@ -1072,9 +1076,10 @@ impl InputPipeline {
     /// behind it doing the same, because a queue starts its loop as soon as
     /// its pads are active. Both are microseconds wide on an idle machine and
     /// as wide as the scheduler feels like on a loaded two core runner.
-    pub fn attach_thumb_end(&self, canvas: &CanvasCaps, thumb_fps: i32) -> Result<gst::Element> {
+    pub fn attach_thumb_end(&self, canvas: &CanvasCaps, thumb_fps: i32, tile: (i32, i32)) -> Result<gst::Element> {
         let mut held = self.thumb_proxy.lock();
         if let Some(existing) = held.as_ref() {
+            self.fit_thumb_end(tile);
             return Ok(existing.clone());
         }
         let id = &self.id;
@@ -1083,11 +1088,7 @@ impl InputPipeline {
         let scale = make("videoscale", &format!("{id}-tscale"))?;
         let caps = gstutil::capsfilter(
             &format!("{id}-tcaps"),
-            &CanvasCaps::video_at(
-                THUMB_WIDTH,
-                THUMB_HEIGHT,
-                gst::Fraction::new(thumb_fps.max(1), 1),
-            ),
+            &CanvasCaps::video_at(tile.0, tile.1, gst::Fraction::new(thumb_fps.max(1), 1)),
         )?;
         let proxy = make("proxysink", &format!("{id}-tproxy"))?;
         let _ = canvas;
@@ -1119,6 +1120,24 @@ impl InputPipeline {
         debug!(source = %id, "thumbnail end attached to a running source");
         *held = Some(proxy.clone());
         Ok(proxy)
+    }
+
+    /// Give a thumbnail end that is already there the mosaic's tile size,
+    /// keeping its rate. A write on its capsfilter, which the `videoscale`
+    /// before it answers with a new size; nothing else in the source moves.
+    /// Does nothing when the size is already right, or there is no end.
+    pub fn fit_thumb_end(&self, tile: (i32, i32)) {
+        let Some(filter) = self.pipeline.by_name(&format!("{}-tcaps", self.id)) else { return };
+        let caps = filter.property::<gst::Caps>("caps");
+        let mut next = caps.clone();
+        if let Some(s) = next.make_mut().structure_mut(0) {
+            s.set("width", tile.0);
+            s.set("height", tile.1);
+        }
+        if next != caps {
+            filter.set_property("caps", &next);
+            debug!(source = %self.id, width = tile.0, "thumbnail end fitted to the mosaic's tiles");
+        }
     }
 
     /// Join a thumbnail branch that is already running to the source's tee.

@@ -41,8 +41,10 @@ export function buildStrip(source, node, strip, deps) {
     parts.pos = el("span.num.sm.dim", { style: { minWidth: "3.4em" } });
     parts.lane = el("input", { type: "range", min: "0", max: "1000", step: "1", value: "0", title: "Position", "data-nodrag": "" });
     parts.repeat = repeatButton(source, (s, on) => deps.onRepeat && deps.onRepeat(s, on));
-    const style = { bottom: "0", opacity: "1", background: "transparent" };
-    node.appendChild(el("div.strip", { style }, [parts.lane, parts.pos, parts.repeat]));
+    // A row of its own under the name, in the flow of the tile. It used to be
+    // laid over the foot of the tile, where its time sat on the name.
+    node.classList.add("has-lane");
+    node.appendChild(el("div.strip.lane", {}, [parts.lane, parts.pos, parts.repeat]));
   }
 
   mute.onclick = (e) => {
@@ -50,7 +52,11 @@ export function buildStrip(source, node, strip, deps) {
     deps.onMute(source.id, !mute.classList.contains("on"));
   };
   deps.audio.bindFader(fader, source.id, "gain");
-  if (parts.lane) deps.scrub.bind(parts.lane, source.id);
+  if (parts.lane) {
+    deps.scrub.bind(parts.lane, source.id);
+    const lane = parts.lane;
+    lane.addEventListener("input", () => lane.style.setProperty("--p", `${Number(lane.value) / 10}%`));
+  }
   return parts;
 }
 
@@ -78,6 +84,7 @@ export function syncStrip(tile, source, view) {
   if (p.dur) {
     tile.lane.disabled = false;
     if (!view.scrubBusy) tile.lane.value = String(Math.round((p.pos / p.dur) * 1000));
+    tile.lane.style.setProperty("--p", `${Number(tile.lane.value) / 10}%`);
     tile.pos.textContent = `${fmtPosition(p.pos)} / ${fmtPosition(p.dur)}`;
   } else {
     tile.lane.disabled = true;

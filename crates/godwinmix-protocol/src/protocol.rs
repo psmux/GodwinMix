@@ -566,7 +566,7 @@ pub fn ext_table() -> Vec<(&'static str, &'static str, &'static str, bool)> {
     vec![
         (
             "multiview",
-            "{fps: 1..30, width: 320..1920} or false",
+            "{fps: 1..30, width: 320..3840} or false",
             "the mosaic pipeline, built on the first subscriber and stopped on the last, \
              plus event/multiview.layout and the binary frames",
             true,

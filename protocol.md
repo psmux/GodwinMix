@@ -5737,7 +5737,7 @@ A client declares which expensive streams it wants. The core does no work for a 
 
 | Key | Value | Turns on | In this build |
 |---|---|---|---|
-| `multiview` | `{fps: 1..30, width: 320..1920} or false` | the mosaic pipeline, built on the first subscriber and stopped on the last, plus event/multiview.layout and the binary frames | yes |
+| `multiview` | `{fps: 1..30, width: 320..3840} or false` | the mosaic pipeline, built on the first subscriber and stopped on the last, plus event/multiview.layout and the binary frames | yes |
 | `meters` | `true` | event/meters | yes |
 | `tally` | `true` | event/tally | yes |
 | `positions` | `true` | event/source.position | yes |

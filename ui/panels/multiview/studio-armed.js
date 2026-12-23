@@ -61,6 +61,7 @@ export function render(panel, s) {
   panel.previewWhy.hidden = !panel.previewWhy.textContent;
   panel.previewWrap.classList.toggle("unarmed", !next || next.why !== "armed");
   panel.takeBtn.disabled = panel.cutBtn.disabled = !next;
+  if (panel.picker) panel.takeBtn.dataset.next = panel.picker.describe();
   paintSlots(panel, s, kit, next);
   // The take goes ahead without them, so the note says so while there is
   // still time to fix it, and its button opens the dialog that does.

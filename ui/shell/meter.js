@@ -10,6 +10,8 @@
 // because a hidden tab suspends rAF and a mixer left open on a second monitor
 // should cost nothing.
 
+import { holdTick, paintTick } from "./meter-hold.js";
+
 const STOPS = [
   [-60, 0],
   [-40, 0.12],
@@ -125,6 +127,7 @@ function ensureBars(view, count) {
   view.bars = [];
   view.held = [];
   view.shown = [];
+  view.ticks = [];
   for (let i = 0; i < count; i += 1) {
     const ch = document.createElement("div");
     ch.className = "ch";
@@ -133,6 +136,7 @@ function ensureBars(view, count) {
     ch.appendChild(fill);
     view.node.appendChild(ch);
     view.bars.push(fill);
+    view.ticks.push(holdTick(ch));
     view.held.push({ db: FLOOR, until: 0 });
     view.shown.push(-1);
   }
@@ -181,6 +185,7 @@ function paint(now) {
         view.bars[i].style.clipPath =
           view.orient === "h" ? `inset(0 ${pct}% 0 0)` : `inset(${pct}% 0 0 0)`;
       }
+      paintTick(view.ticks[i], dbToPos(hold.db), view.orient);
       if (hold.db > loudest) loudest = hold.db;
     }
     if (view.readout) {

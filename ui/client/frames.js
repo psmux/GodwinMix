@@ -60,14 +60,32 @@ export { SheetPainter, PicturePainter } from "./painters.js";
  * device independent pixels wide on a screen with `devicePixelRatio` real
  * pixels per one of those. Asking for more than that is bytes nobody sees;
  * asking for less is a soft picture. Rounded up to a multiple of 16 because
- * encoders like even macroblocks, and clamped to the range the protocol allows.
+ * encoders like even macroblocks, and clamped to `MAX_SHEET_WIDTH`.
  */
 export function sheetWidthFor(cssWidth, cols, dpr) {
   const ratio = dpr || (typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
   const perCell = Math.ceil(cssWidth * ratio);
   const sheet = perCell * Math.max(1, cols || 1);
   const rounded = Math.ceil(sheet / 16) * 16;
-  return Math.max(320, Math.min(1920, rounded));
+  return Math.max(320, Math.min(MAX_SHEET_WIDTH, rounded));
+}
+
+/**
+ * The widest sheet a page asks for. The core takes up to 3840; past 2560 the
+ * JPEG costs the core more than a monitor gains, because the Programme
+ * monitor reads the programme feed (`ext.programme`) once it is wider than
+ * its cell, and the armed scene is a picture of its own.
+ */
+export const MAX_SHEET_WIDTH = 2560;
+
+/** The widest a single monitor picture is asked for: a 1080p canvas. */
+export const MAX_PICTURE_WIDTH = 1920;
+
+/** A monitor's width in device pixels, even, inside 320 to 1920. */
+export function pictureWidthFor(cssWidth, dpr) {
+  const ratio = dpr || (typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
+  const px = Math.ceil((cssWidth || 0) * Math.min(ratio, 2));
+  return Math.max(320, Math.min(MAX_PICTURE_WIDTH, px)) & ~1;
 }
 
 // During a rebuild the mixer reports zero columns. Treating that as a

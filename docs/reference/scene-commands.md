@@ -356,8 +356,9 @@ item filters and Preview does not draw them: one on the whole programme
 (`filter.add {programme: true}`), which is on whatever goes out, and one on a
 source's programme branch (`filter.add {side: "programme"}`).
 
-The filters run on the preview's own copy of each item, at thumbnail size
-(480 by 270), and only while somebody is watching the preview and the armed
+The filters run on the preview's own copy of each item, at the mosaic's tile
+size (480 by 270 for the configured mosaic, up to 1920 by 1080 while somebody
+watches the preview or the sheet that wide), and only while somebody is watching the preview and the armed
 scene has a filtered item. A cutout is the costly one, because it runs a
 model. A cutout on a camera that is cut out on air as well, with the same crop and
 turn, does not run a second model: the preview's copy reads the masks the

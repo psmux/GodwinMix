@@ -70,10 +70,11 @@ impl PreviewShape {
 
     /// Canvas sized, for `ext.preview = "full"`.
     ///
-    /// The pictures in it are still the thumbnail ends: copying every source
-    /// into a second pipeline at canvas size is exactly the cost the mosaic
-    /// exists to avoid, and a full detail look at one source is a projector on
-    /// that source. What `full` buys is geometry: an item at x 1520 is drawn
+    /// The pictures in it are still the mosaic's tiles, at most
+    /// `MAX_PICTURE_WIDTH` across: copying every source into a second
+    /// pipeline at canvas size is exactly the cost the mosaic exists to
+    /// avoid, and a full detail look at one source is a projector on that
+    /// source. What `full` buys is geometry: an item at x 1520 is drawn
     /// at x 1520, so a designer's handles need no arithmetic and a projector
     /// fills a screen at the shape the programme will have.
     pub fn full(canvas: &CanvasCaps, fps: i32) -> PreviewShape {
@@ -103,8 +104,8 @@ struct Slot {
 impl Slot {
     /// The trim and the turn a cell asks for. Written only when they change,
     /// because a crop written on every layout renegotiates the branch.
-    fn shape(&mut self, cell: &Cell) {
-        let (w, h) = (crate::input::THUMB_WIDTH as f64, crate::input::THUMB_HEIGHT as f64);
+    fn shape(&mut self, cell: &Cell, tile: (i32, i32)) {
+        let (w, h) = (tile.0 as f64, tile.1 as f64);
         let (l, t, r, b) = cell.crop;
         for (name, px) in [("left", l * w), ("top", t * h), ("right", r * w), ("bottom", b * h)] {
             let px = (px.clamp(0.0, w.max(h)).round() as i32).max(0);
@@ -139,6 +140,9 @@ pub struct ScenePreview {
     transparent: super::transparent::Transparent,
     /// Numbers slots, so each one's filters have board names of their own.
     serial: u64,
+    /// The size of the tiles the slots are fed, which an item's crop is
+    /// measured in (`Multiview::tile`).
+    tile: (i32, i32),
 }
 
 impl ScenePreview {
@@ -215,7 +219,7 @@ impl ScenePreview {
         }
         info!(?shape, "preview compositor built");
         let transparent = super::transparent::Transparent::new(&comp, (shape.width, shape.height));
-        Ok(ScenePreview { pipeline: pipeline.clone(), comp, chain, slots: Vec::new(), shape, tile_pad: None, transparent, serial: 0 })
+        Ok(ScenePreview { pipeline: pipeline.clone(), comp, chain, slots: Vec::new(), shape, tile_pad: None, transparent, serial: 0, tile: (crate::input::THUMB_WIDTH, crate::input::THUMB_HEIGHT) })
     }
 
     /// Draw transparent sources from the programme's board's layers.
@@ -225,6 +229,11 @@ impl ScenePreview {
 
     pub fn shape(&self) -> PreviewShape {
         self.shape
+    }
+
+    /// The size of the tiles this preview is composited from.
+    pub fn set_tile_size(&mut self, tile: (i32, i32)) {
+        self.tile = tile;
     }
 
     /// How many sources the preview is drawing. What it is actually paying for.
@@ -294,7 +303,7 @@ impl ScenePreview {
             pad.set_property("alpha", cell.alpha.clamp(0.0, 1.0));
             pad.set_property("zorder", z as u32);
             crate::mixer::slots::set_sizing(&self.slots[index].pad, cell.sizing);
-            self.slots[index].shape(cell);
+            self.slots[index].shape(cell, self.tile);
             kept.push(index);
         }
         let stale: Vec<usize> =

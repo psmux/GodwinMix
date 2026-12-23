@@ -201,7 +201,7 @@ async fn a_mosaic_built_after_a_clip_came_to_rest_still_gets_its_last_frame() {
     let first = play(&mut c.mix, &mut c.cmds, &mut c.bus, 5).await;
     assert_eq!(first.ended, vec!["hold".to_string()], "the clip came to rest before the mosaic was built");
 
-    let shape = crate::multiview::MultiviewShape { fps: 8, width: 320, height: 180 };
+    let shape = crate::multiview::MultiviewShape::at(8, 320, 180);
     c.mix
         .multiview_demand_inline(DemandAt { demand: Demand::Build(shape), generation: c.mix.mv.generation() })
         .expect("a subscriber builds the mosaic");

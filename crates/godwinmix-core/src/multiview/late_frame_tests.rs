@@ -13,7 +13,7 @@ async fn a_frame_after_the_teardown_leaves_the_fps_at_zero() {
     let sink = Arc::new(|_: DemandAt| {}) as DemandSink;
     let h = MultiviewHandle::new(MultiviewConfig::default(), tokio::runtime::Handle::current(), sink);
     let publisher = h.publisher();
-    h.mark_built(Some(MultiviewShape { fps: 5, width: 320, height: 180 }));
+    h.mark_built(Some(MultiviewShape::at(5, 320, 180)));
     publisher.publish(Arc::from(&[0xFFu8, 0xD8][..]));
     std::thread::sleep(Duration::from_millis(20));
     assert!(h.fps() > 0.0, "a built mosaic with a frame out has a rate");

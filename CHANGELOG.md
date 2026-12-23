@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+The mixer has a new default look, Studio, and its monitors are sharp at any size.
+
+* Studio is the default theme: near black surfaces with a cool tint, hairline edges, Inter bundled in `ui/fonts/` (SIL Open Font License), 13 px text with small caps labels and tabular numbers. Take is the one strong control, with the transition it will run written under it and a soft glow while something is armed; Cut, the transition picks, the new quick lengths and Black sit quietly beside it. Preview and programme have thin glowing frames with a labelled tab, scenes are picture cards with their name over the picture and a red or green edge when live or in preview, outputs show a platform mark, a pulsing dot when live and their rate, and the header shows the canvas format and the total going out. A panel's title buttons show on hover or keyboard focus. The look from before is Classic dark in Settings, Theme; a device that had chosen Light, High contrast or Follow the system keeps it. Reduced motion stops every animation, and text meets WCAG AA contrast.
+* Panels and layout moved from the strip under the menus to View, Panels and layout, in Studio.
+* The programme monitor has a slim stereo meter with a dB scale beside the picture, in Studio.
+* Preview and programme were soft on a large screen: a scene's tiles were made at 480x270, the mosaic at most 1920 wide, and the page asked for at most 1920 for the whole sheet. Tiles are now made at 480, 960, 1280 or 1920 wide, the smallest that covers what is shown, and fall back after 30 s once nobody needs the larger size; the programme monitor reads the programme itself at the size it is drawn, up to 1920; `ext.multiview` takes widths up to 3840. A mixer nobody looks at closely costs what it did.
+* In the Sources panel a clip's timecode and Repeat sat over the bottom of the tile, over its title; they now have a row of their own under the picture.
+* A source tile's settings button shows when a key inside the tile has focus, not only on hover.
+
 An encoder at any frame rate shows its picture, and a stream that never stops goes on past 49.7 days.
 
 * A channel stream slower than the canvas, such as 25 fps into a 30 fps canvas, had sound and no picture: the alert said the source was degraded and the log repeated "the feed pipeline failed: Internal data stream error". The shared feed only drops frames, so it could never raise 25 to 30, and the canvas rate after it refused anything slower. The feed now passes a rate at or below the canvas as it comes and drops anything above it, and each reader fills the gaps up to its own canvas as before. 23.976, 25, 29.97, 30, 50, 60 and a variable rate all reach the programme. `dev/ingest-rates.sh` checks it with a real publisher.

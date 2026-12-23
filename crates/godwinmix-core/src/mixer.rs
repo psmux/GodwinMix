@@ -2472,6 +2472,7 @@ impl Mixer {
         // operator mid-break, and the program return cell already shows it.
         if in_multiview {
             if let (Some(mv), Some(thumb)) = (&mut self.multiview, input.thumb_proxy()) {
+                input.fit_thumb_end(mv.shape().tile_size());
                 let clip = input.declares_seek() && !is_ad;
                 mv.add_tile_with(Some(cfg.id.clone()), &thumb, |pad| {
                     if let Some(a) = &aligner {
@@ -5544,12 +5545,20 @@ impl Mixer {
         shape.map_or(self.cfg.multiview.fps, |s| s.fps).max(1)
     }
 
-    /// Give the programme return the mosaic's rate. Only while it is off the
-    /// tee, so no frame is ever in it when its caps change.
+    /// The size the mosaic's tiles are made at, built or being built, or the
+    /// smallest while there is none.
+    fn mosaic_tile(&self) -> (i32, i32) {
+        let shape = self.multiview.as_ref().map(|mv| mv.shape()).or(self.mosaic_building());
+        shape.map_or((crate::input::THUMB_WIDTH, crate::input::THUMB_HEIGHT), |s| s.tile_size())
+    }
+
+    /// Give the programme return the mosaic's rate and tile size. Only while
+    /// it is off the tee, so no frame is ever in it when its caps change.
     fn fit_programme_return(&self) {
         let fps = gst::Fraction::new(self.mosaic_fps(), 1);
         let Some(caps) = self.return_chain.iter().find(|el| el.name() == "pgm-v-caps") else { return };
-        let wanted = CanvasCaps::video_at(crate::input::THUMB_WIDTH, crate::input::THUMB_HEIGHT, fps);
+        let (w, h) = self.mosaic_tile();
+        let wanted = CanvasCaps::video_at(w, h, fps);
         if caps.property::<gst::Caps>("caps") != wanted {
             caps.set_property("caps", &wanted);
         }
@@ -6202,6 +6211,7 @@ mod tests {
     mod mosaic_resize;
     mod preview_churn;
     mod preview_rate;
+    mod tile_size;
     mod slow_restart;
     mod buses;
     mod buses_outlets;
@@ -8027,7 +8037,7 @@ mod tests {
         assert!(mix.status().multiview.cells.is_empty(), "no cells before a mosaic");
 
         mix.multiview_demand_inline(crate::multiview::DemandAt {
-            demand: Demand::Build(crate::multiview::MultiviewShape { fps: 8, width: 320, height: 180 }),
+            demand: Demand::Build(crate::multiview::MultiviewShape::at(8, 320, 180)),
             generation: mix.mv.generation(),
         })
         .expect("a subscriber builds the mosaic");
@@ -8068,11 +8078,7 @@ mod tests {
 
         mix.start().expect("the programme starts");
         mix.multiview_demand_inline(crate::multiview::DemandAt {
-            demand: Demand::Build(crate::multiview::MultiviewShape {
-                fps: 5,
-                width: 320,
-                height: 180,
-            }),
+            demand: Demand::Build(crate::multiview::MultiviewShape::at(5, 320, 180)),
             generation: 0,
         })
         .expect("a subscriber builds the mosaic");

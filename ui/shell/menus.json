@@ -195,6 +195,10 @@
           "title": "Volunteer layout"
         },
         {
+          "command": "view.layout",
+          "title": "Panels and layout…"
+        },
+        {
           "command": "view.reset-layout",
           "title": "Reset layout"
         },

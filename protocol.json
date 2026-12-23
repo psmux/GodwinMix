@@ -21039,7 +21039,7 @@
       "implemented": true,
       "key": "multiview",
       "turns_on": "the mosaic pipeline, built on the first subscriber and stopped on the last, plus event/multiview.layout and the binary frames",
-      "value": "{fps: 1..30, width: 320..1920} or false"
+      "value": "{fps: 1..30, width: 320..3840} or false"
     },
     {
       "implemented": true,

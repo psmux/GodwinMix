@@ -171,7 +171,7 @@ async fn go_round(name: &str, secs: u32, passes: usize, setup: Setup) -> Option<
     let (mut mix, _handle, mut cmds, mut bus) = Mixer::build(cfg).expect("mixer builds");
     mix.start().expect("the programme starts");
     if setup.mosaic {
-        let shape = crate::multiview::MultiviewShape { fps: 15, width: 320, height: 180 };
+        let shape = crate::multiview::MultiviewShape::at(15, 320, 180);
         mix.multiview_demand_inline(DemandAt { demand: Demand::Build(shape), generation: mix.mv.generation() })
             .expect("a subscriber builds the mosaic");
     }

@@ -17,6 +17,7 @@ import { iconSvg } from "./transition-icons.js";
 import { transitionSheet } from "./transition-sheet.js";
 import { popover } from "./studio-popover.js";
 import { follow, DEFAULT_MS } from "./transition-default.js";
+import { lengthRow } from "./transition-lengths.js";
 
 export { TYPES };
 
@@ -39,6 +40,7 @@ export function picker({ client = null, armedScene = () => null } = {}) {
     title: "The transition Take uses. Opens the list of every transition.",
   }, [icon, el("span.tp-text", {}, [name, length]), el("span.tp-caret", { text: "▾", "aria-hidden": "true" })]);
   const picks = el("div.tp-picks", { role: "group", "aria-label": "Quick transitions" });
+  const lengths = lengthRow(state);
   const sheet = transitionSheet(state, { client, armedScene, done: () => pop.close(), onAssigned: adopt });
   const pop = popover(sheet.el, control, { onOpen: () => sheet.fill(), onClose: () => sheet.empty() });
 
@@ -59,6 +61,7 @@ export function picker({ client = null, armedScene = () => null } = {}) {
     }));
     control.dataset.origin = k.origin || "built-in";
     control.dataset.picked = String(state.picked);
+    lengths.paint();
     pop.place();
   }
   state.onChange(paint);
@@ -74,6 +77,7 @@ export function picker({ client = null, armedScene = () => null } = {}) {
   return {
     el: control,
     picks,
+    lengths: lengths.el,
     sheet: sheet.el,
     state,
     ms: () => current().ms(),

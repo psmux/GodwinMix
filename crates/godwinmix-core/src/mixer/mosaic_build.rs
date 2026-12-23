@@ -140,7 +140,7 @@ impl Mixer {
     }
 
     /// Make the mosaic `shape`, or take it away for `None`. Another width at
-    /// the same rate is done here, in place; anything else takes the mosaic
+    /// the same rate and tile size is done here, in place; anything else takes the mosaic
     /// down off the loop and builds `shape` after it. Does nothing while
     /// another job is out: its return looks again.
     pub(super) fn send_mosaic_job(&mut self, shape: Option<MultiviewShape>) -> Result<()> {
@@ -149,7 +149,7 @@ impl Mixer {
             return Ok(());
         }
         if let (Some(here), Some(shape)) = (here, shape) {
-            if here.fps == shape.fps {
+            if here.fps == shape.fps && here.tile == shape.tile {
                 match self.resize_mosaic(shape) {
                     Ok(()) => return Ok(()),
                     Err(e) => warn!(error = %format!("{e:#}"), "the mosaic could not be resized, building it again"),
@@ -416,7 +416,7 @@ fn assemble(plan: &Plan, mv: &mut Multiview, tiles: &mut Vec<(Arc<InputPipeline>
 fn add_tile(mv: &mut Multiview, t: &TilePlan, canvas: &CanvasCaps, shape: MultiviewShape) -> Result<()> {
     // A source pays for its thumbnail branch only while a mosaic exists to
     // show it; it is taken back at teardown.
-    let proxy = t.input.attach_thumb_end(canvas, shape.fps).context("attaching a thumbnail end for the mosaic")?;
+    let proxy = t.input.attach_thumb_end(canvas, shape.fps, shape.tile_size()).context("attaching a thumbnail end for the mosaic")?;
     mv.add_tile_with(Some(t.input.id.clone()), &proxy, |pad| {
         if let Some(a) = &t.aligner {
             a.follow_tile(pad);

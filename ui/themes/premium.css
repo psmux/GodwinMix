@@ -1,0 +1,642 @@
+/* studio: the default. Near black surfaces with a faint cool tint, hairlines
+   instead of boxes, one typeface, and one strong control (Take). The pictures
+   are the brightest thing on the screen and red still means on air.
+
+   Unlike the other themes this file also carries some structure, every rule
+   of it scoped to :root[data-theme="premium"], so it is inert the moment
+   another theme is chosen. Classic dark (dark.css) is the look from before
+   and stays one click away in Settings. */
+
+@font-face {
+  font-family: "Inter GMX";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(../fonts/inter-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter GMX";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(../fonts/inter-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --bg: #0b0d12;
+  --panel: #12151c;
+  --panel2: #181c25;
+  --raise: #1f2430;
+  --overlay: rgba(6, 8, 12, 0.72);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-soft: rgba(255, 255, 255, 0.06);
+  --hair: rgba(255, 255, 255, 0.06);
+  --text: #e9ecf2;
+  --dim: #a2abba;
+  --faint: #8a93a3;
+  --on-accent: #0b0d12;
+  --live: #ff3347;
+  --live-deep: #d42a3a;
+  --bad: #e8776b;
+  --ok: #2fd27a;
+  --warn: #f5b84a;
+  --accent: #7b93ff;
+  --select: #7b93ff;
+  --select-fill: rgba(123, 147, 255, 0.14);
+  --take-top: #2f4ab4;
+  --take-bottom: #213382;
+  --kind-camera: #6b93ff;
+  --kind-stream: #a77bff;
+  --kind-file: #f0a35a;
+  --kind-page: #3cc9ad;
+  --kind-graphic: #ee6b95;
+  --kind-other: #7f8899;
+  --font: "Inter GMX", Inter, ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --num: "Inter GMX", Inter, ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs: 13px;
+  --fs-sm: 12px;
+  --fs-lg: 15px;
+  --lh: 1.45;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --gap: 8px;
+  --pad: 12px;
+  --anim: 0.16s;
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --depth: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+
+/* ------------------------------------------------------------ type */
+
+:root[data-theme="premium"] body {
+  background: radial-gradient(1200px 600px at 20% -10%, #121624 0%, transparent 60%), var(--bg);
+  font-weight: 400;
+  letter-spacing: 0.002em;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "calt" 1;
+}
+:root[data-theme="premium"] .num,
+:root[data-theme="premium"] .hdr-uptime,
+:root[data-theme="premium"] .hdr-peak { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; letter-spacing: 0; }
+:root[data-theme="premium"] strong, :root[data-theme="premium"] b, :root[data-theme="premium"] h2, :root[data-theme="premium"] h3 { font-weight: 600; }
+:root[data-theme="premium"] .group-title,
+:root[data-theme="premium"] .dock-toolbar > span:first-child {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint);
+}
+:root[data-theme="premium"] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ------------------------------------------------------------ buttons */
+
+/* Every button is a ghost until it has a reason not to be. */
+:root[data-theme="premium"] .btn {
+  background: rgba(255, 255, 255, 0.035); color: var(--text);
+  border: 1px solid var(--hair); border-radius: var(--radius-sm);
+  padding: 5px 11px; font-weight: 500;
+  transition: background var(--anim), border-color var(--anim), color var(--anim), box-shadow var(--anim);
+}
+:root[data-theme="premium"] .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.12); }
+:root[data-theme="premium"] .btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+:root[data-theme="premium"] .btn.primary,
+:root[data-theme="premium"] .btn.on {
+  background: linear-gradient(180deg, var(--take-top), var(--take-bottom)); color: #fff;
+  border-color: rgba(140, 165, 255, 0.35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+:root[data-theme="premium"] .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #4462d6, #2f46ab); border-color: rgba(160, 182, 255, 0.5); }
+:root[data-theme="premium"] .btn.danger { color: var(--bad); background: transparent; border-color: transparent; }
+:root[data-theme="premium"] .btn.danger:hover:not(:disabled) { background: rgba(232, 119, 107, 0.1); border-color: rgba(232, 119, 107, 0.25); }
+:root[data-theme="premium"] .btn.icon { padding: 4px 9px; }
+
+:root[data-theme="premium"] input[type=text], :root[data-theme="premium"] input[type=search],
+:root[data-theme="premium"] input[type=password], :root[data-theme="premium"] input[type=number],
+:root[data-theme="premium"] input[type=url], :root[data-theme="premium"] select, :root[data-theme="premium"] textarea {
+  background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 6px 10px; transition: border-color var(--anim), box-shadow var(--anim);
+}
+:root[data-theme="premium"] input:focus, :root[data-theme="premium"] select:focus, :root[data-theme="premium"] textarea:focus {
+  border-color: rgba(123, 147, 255, 0.6); box-shadow: 0 0 0 3px rgba(123, 147, 255, 0.14); outline: none;
+}
+:root[data-theme="premium"] input:focus-visible, :root[data-theme="premium"] select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Sliders: a slim track, the travelled part in a gradient, a small round
+   thumb. --p is the position, written by the lane (tile-strip.js); a slider
+   that does not write it shows a plain track. */
+:root[data-theme="premium"] input[type=range] {
+  -webkit-appearance: none; appearance: none; background: transparent; height: 16px; cursor: pointer; --p: 0%;
+}
+:root[data-theme="premium"] input[type=range]::-webkit-slider-runnable-track {
+  height: 3px; border-radius: 3px;
+  background: linear-gradient(90deg, #5a78ff, #9db0ff) 0 0 / var(--p) 100% no-repeat, rgba(255, 255, 255, 0.12);
+}
+:root[data-theme="premium"] input[type=range]::-moz-range-track { height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
+:root[data-theme="premium"] input[type=range]::-moz-range-progress { height: 3px; border-radius: 3px; background: linear-gradient(90deg, #5a78ff, #9db0ff); }
+:root[data-theme="premium"] input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 11px; height: 11px; margin-top: -4px; border-radius: 50%;
+  background: #f2f4f8; border: 0; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme="premium"] input[type=range]::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: #f2f4f8; border: 0; }
+:root[data-theme="premium"] input[type=range]:disabled { opacity: 0.35; cursor: default; }
+
+/* ------------------------------------------------------------ header */
+
+:root[data-theme="premium"] .slot-header {
+  background: linear-gradient(180deg, #11141b, #0e1117); border-bottom: 1px solid var(--hair);
+}
+:root[data-theme="premium"] .header { gap: 10px; padding: 0 14px; }
+:root[data-theme="premium"] .wordmark { font-weight: 700; letter-spacing: -0.01em; font-size: 17px; }
+:root[data-theme="premium"] .wm-godwin {
+  background: linear-gradient(100deg, #6f8dff, #9fb4ff 35%, #e3e9ff 50%, #9fb4ff 65%, #6f8dff);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text;
+}
+:root[data-theme="premium"] .wm-mix { color: #f3f5f9; }
+:root[data-theme="premium"] .menubar-title { color: var(--dim); font-weight: 500; padding: 5px 9px; }
+:root[data-theme="premium"] .menubar-title:hover, :root[data-theme="premium"] .menubar-title[aria-expanded="true"] { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+:root[data-theme="premium"] .shows { border-left-color: var(--hair); }
+
+/* The on air name: a broadcast tally, not a red slab. */
+:root[data-theme="premium"] .tally {
+  gap: 8px; padding: 4px 12px 4px 10px; border-radius: 6px; font-weight: 600;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--hair);
+}
+:root[data-theme="premium"] .tally .dot { width: 7px; height: 7px; background: var(--faint); }
+:root[data-theme="premium"] .tally.on { background: rgba(255, 51, 71, 0.12); border-color: rgba(255, 51, 71, 0.5); color: #fff; box-shadow: 0 0 18px rgba(255, 51, 71, 0.18); }
+:root[data-theme="premium"] .tally.on .dot { background: var(--live); box-shadow: 0 0 0 3px rgba(255, 51, 71, 0.22), 0 0 10px rgba(255, 51, 71, 0.8); }
+:root[data-theme="premium"] .tally.on::before {
+  content: "ON AIR"; font-size: 10px; letter-spacing: 0.14em; font-weight: 600; color: #ffb3ba; order: -1;
+}
+:root[data-theme="premium"] .pill { border: 1px solid var(--hair); background: rgba(255, 255, 255, 0.04); color: var(--dim); padding: 3px 10px; border-radius: 6px; }
+:root[data-theme="premium"] .pill.live { background: var(--live-deep); border-color: var(--live-deep); color: #fff; }
+:root[data-theme="premium"] .pill.failed { color: var(--warn); border-color: rgba(245, 184, 74, 0.35); background: rgba(245, 184, 74, 0.07); }
+:root[data-theme="premium"] .hdr-dest { color: var(--warn); border-color: rgba(245, 184, 74, 0.3); background: rgba(245, 184, 74, 0.06); }
+:root[data-theme="premium"] .hdr-backend { color: var(--faint); }
+:root[data-theme="premium"] .hdr-meter .meter.h { height: 6px !important; gap: 2px; }
+:root[data-theme="premium"] .hdr-black { color: var(--dim); }
+
+/* ------------------------------------------------------------ meters */
+
+:root[data-theme="premium"] .meter { gap: 2px; }
+:root[data-theme="premium"] .meter .ch { background: rgba(255, 255, 255, 0.07); border-radius: 2px; }
+:root[data-theme="premium"] .meter .fill { background: linear-gradient(to top, #1fb86a 0%, #3fdc85 55%, #d8e85a 74%, #f5b84a 84%, #ff3347 100%); border-radius: 2px; }
+:root[data-theme="premium"] .meter.h .fill { background: linear-gradient(to right, #1fb86a 0%, #3fdc85 55%, #d8e85a 74%, #f5b84a 84%, #ff3347 100%); }
+:root[data-theme="premium"] .tile .meter.level { height: 4px; padding: 0 8px; background: transparent; margin: 4px 0 0; }
+:root[data-theme="premium"] .tile.sound .meter.level { height: 8px; }
+:root[data-theme="premium"] .audio-master .meter, :root[data-theme="premium"] .audio-channel .meter { height: 6px; }
+
+/* ------------------------------------------------------------ dock */
+
+:root[data-theme="premium"] .dock-toolbar { background: transparent; border-bottom: 1px solid var(--hair); padding: 6px 16px; }
+:root[data-theme="premium"] .dock-hint { color: var(--faint); font-size: 12px; }
+:root[data-theme="premium"] .dock-workspace { margin: 8px; }
+:root[data-theme="premium"] .dock-frame {
+  border: 1px solid var(--hair); border-radius: var(--radius); background: var(--panel); box-shadow: var(--depth);
+}
+:root[data-theme="premium"] .dock-title { min-height: 34px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--hair); gap: 2px; }
+:root[data-theme="premium"] .dock-title .dock-handle {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--dim); padding: 4px 0;
+}
+:root[data-theme="premium"] .dock-handle::before { opacity: 0; margin-right: 0; width: 0; display: inline-block; overflow: hidden; transition: opacity var(--anim); }
+:root[data-theme="premium"] .dock-frame:hover .dock-handle::before { opacity: 0.4; width: auto; margin-right: 6px; }
+
+/* Panel actions are there when the pointer or the keyboard is, and not
+   otherwise: opacity, not display, so Tab still lands on them. */
+:root[data-theme="premium"] .dock-title > button:not(.dock-handle) {
+  opacity: 0; color: var(--dim); border-radius: 6px; padding: 3px 7px; transition: opacity var(--anim), background var(--anim), color var(--anim);
+}
+:root[data-theme="premium"] .dock-frame:hover .dock-title > button:not(.dock-handle),
+:root[data-theme="premium"] .dock-title:focus-within > button:not(.dock-handle),
+:root[data-theme="premium"] .dock-title > button[aria-pressed="true"] { opacity: 1; }
+:root[data-theme="premium"] .dock-title:focus-within > button:not(.dock-handle) { transition: none; }
+:root[data-theme="premium"] .dock-title > button:not(.dock-handle):hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+@media (hover: none) { :root[data-theme="premium"] .dock-title > button:not(.dock-handle) { opacity: 1; } }
+
+:root[data-theme="premium"] .dock-tabs { border-bottom: 1px solid var(--hair); padding: 0 6px; }
+:root[data-theme="premium"] .dock-tab { font-size: 12px; font-weight: 500; color: var(--dim); padding: 7px 10px; }
+:root[data-theme="premium"] .dock-tab::before { display: none; }
+:root[data-theme="premium"] .dock-tab:hover { color: var(--text); }
+:root[data-theme="premium"] .dock-tab[aria-selected="true"] { color: var(--text); background: transparent; box-shadow: inset 0 -2px var(--accent); }
+:root[data-theme="premium"] .dock-splitter:hover, :root[data-theme="premium"] .dock-splitter:focus-visible { background: rgba(123, 147, 255, 0.45); }
+:root[data-theme="premium"] .dock-content > :is(gmx-sources, gmx-scenes, gmx-outputs) > .row.pad { padding: 10px 12px; }
+
+/* ------------------------------------------------------------ monitors */
+
+:root[data-theme="premium"] .monitor-stage { gap: 12px; padding: 12px; }
+:root[data-theme="premium"] gmx-program .monitor-pane {
+  background: #000; border: 1px solid var(--hair); border-radius: var(--radius); overflow: hidden;
+  transition: box-shadow var(--anim-take);
+}
+:root[data-theme="premium"] .monitor-label {
+  height: 34px; gap: 10px; padding: 0 8px 0 10px; font-size: 12px; color: var(--dim);
+  background: linear-gradient(180deg, #151923, #10131a); border-bottom: 1px solid var(--hair);
+}
+:root[data-theme="premium"] .monitor-label > .ellipsis { color: var(--text); font-weight: 500; }
+/* The labelled tab, as on a broadcast multiviewer. */
+:root[data-theme="premium"] .monitor-label strong {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 5px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0.14em; line-height: 1;
+}
+:root[data-theme="premium"] .program .monitor-label strong { background: var(--live-deep); color: #fff; box-shadow: 0 0 12px rgba(255, 51, 71, 0.45); }
+:root[data-theme="premium"] .preview-pane .monitor-label strong { background: rgba(47, 210, 122, 0.14); color: #7ef0b0; box-shadow: inset 0 0 0 1px rgba(47, 210, 122, 0.45); }
+:root[data-theme="premium"] .monitor-label .monitor-rate {
+  background: transparent; border: 1px solid transparent; color: var(--faint); height: 24px; padding: 0 6px; border-radius: 6px; font-size: 12px;
+}
+:root[data-theme="premium"] .monitor-label .monitor-rate:hover { border-color: var(--hair); color: var(--text); }
+:root[data-theme="premium"] .monitor-label .btn { padding: 2px 9px; font-size: 12px; }
+:root[data-theme="premium"] .monitor-controls { border-top: 1px solid var(--hair); background: transparent; padding: 8px 12px; }
+
+/* Tally: thin glowing frames. */
+:root[data-theme="premium"] gmx-program.studio .monitor-pane { border-width: 1px; }
+:root[data-theme="premium"] gmx-program.studio .program,
+:root[data-theme="premium"] gmx-program .program.on {
+  border-color: rgba(255, 51, 71, 0.9);
+  box-shadow: 0 0 0 1px rgba(255, 51, 71, 0.3), 0 0 14px rgba(255, 51, 71, 0.16);
+}
+:root[data-theme="premium"] gmx-program.studio .preview-pane {
+  border-color: rgba(47, 210, 122, 0.85);
+  box-shadow: 0 0 0 1px rgba(47, 210, 122, 0.25), 0 0 12px rgba(47, 210, 122, 0.12);
+}
+:root[data-theme="premium"] gmx-program.studio .preview-pane.unarmed { border: 1px dashed rgba(47, 210, 122, 0.4); box-shadow: none; }
+:root[data-theme="premium"] .preview-slot { background: rgba(11, 13, 18, 0.78); outline-color: var(--line); border-radius: 6px; }
+
+/* ------------------------------------------------------------ take bar */
+
+:root[data-theme="premium"] .take-bar { gap: 10px; flex-basis: 148px; }
+:root[data-theme="premium"] .take-main, :root[data-theme="premium"] .take-more { gap: 8px; }
+:root[data-theme="premium"] .take-bar .take-button {
+  min-height: 76px; border-radius: 8px; font-size: 15px; font-weight: 600; letter-spacing: 0.2em; color: #fff;
+  background: linear-gradient(180deg, var(--take-top) 0%, var(--take-bottom) 100%);
+  border: 1px solid rgba(150, 172, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -10px 24px rgba(0, 0, 0, 0.18), 0 8px 22px rgba(20, 32, 90, 0.45);
+}
+:root[data-theme="premium"] .take-bar .take-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4664da 0%, #2f46ad 100%); border-color: rgba(170, 190, 255, 0.45);
+}
+:root[data-theme="premium"] .take-bar .take-button:active:not(:disabled) { transform: translateY(1px); }
+:root[data-theme="premium"] .take-bar .take-button:disabled { opacity: 0.38; box-shadow: none; }
+/* Armed: something is waiting in Preview, and Take glows a little. */
+:root[data-theme="premium"] gmx-program:has(.preview-pane:not(.unarmed)) .take-bar .take-button:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(140, 165, 255, 0.4), 0 0 16px rgba(90, 120, 255, 0.34), 0 8px 22px rgba(20, 32, 90, 0.45);
+  animation: pm-armed 2.4s ease-in-out infinite;
+}
+@keyframes pm-armed {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+:root[data-theme="premium"] .take-bar .cut-button {
+  min-height: 40px; border-radius: 7px; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; color: var(--dim);
+}
+:root[data-theme="premium"] .take-bar .cut-button:hover:not(:disabled) { color: var(--text); }
+:root[data-theme="premium"] .tp-current { min-height: 42px; border-radius: 7px; background: transparent; }
+:root[data-theme="premium"] .tp-name { font-weight: 500; }
+:root[data-theme="premium"] .tp-length { color: var(--faint); font-variant-numeric: tabular-nums; }
+:root[data-theme="premium"] .tp-picks { gap: 4px; }
+:root[data-theme="premium"] .tp-pick { min-height: 40px; background: transparent; border-color: transparent; color: var(--dim); border-radius: 8px; }
+:root[data-theme="premium"] .tp-pick:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); border-color: var(--hair); }
+:root[data-theme="premium"] .tp-pick small { font-size: 10.5px; letter-spacing: 0; }
+:root[data-theme="premium"] .take-bar .tp-pick { padding: 2px 0; min-width: 0; }
+:root[data-theme="premium"] .tp-pick[aria-pressed="true"],
+:root[data-theme="premium"] .tp-tile[aria-pressed="true"],
+:root[data-theme="premium"] .tp-lengths [aria-pressed="true"] {
+  color: var(--text); background: rgba(123, 147, 255, 0.1); border-color: rgba(123, 147, 255, 0.4);
+}
+:root[data-theme="premium"] .tp-art, :root[data-theme="premium"] .transition-icon { color: var(--dim); opacity: 0.9; }
+:root[data-theme="premium"] .fx-open { min-height: 40px; background: transparent; color: var(--dim); border-radius: 7px; }
+:root[data-theme="premium"] .fx-count { color: var(--faint); font-variant-numeric: tabular-nums; }
+:root[data-theme="premium"] .studio-sheet { background: var(--panel2); border: 1px solid var(--hair); border-radius: 12px; box-shadow: var(--shadow); }
+:root[data-theme="premium"] .tp-tile { background: rgba(255, 255, 255, 0.03); border-color: var(--hair); border-radius: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="premium"] gmx-program:has(.preview-pane:not(.unarmed)) .take-bar .take-button:not(:disabled) { animation: none; }
+}
+
+/* ------------------------------------------------------------ scenes */
+
+/* The strip of scenes becomes a grid of picture cards: the scene's own
+   picture, its name over a dark gradient, the on air one edged red and the
+   armed one green, each with a small labelled tab. Edit shows on hover and
+   on keyboard focus. */
+:root[data-theme="premium"] .scene-tabs {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; padding: 2px 12px 12px;
+}
+:root[data-theme="premium"] .scene-tab { position: relative; display: block; min-width: 0; }
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"] {
+  position: relative; display: block; width: 100%; max-width: none; aspect-ratio: 16 / 9; padding: 0; margin: 0;
+  overflow: hidden; border: 0; border-radius: 6px; background: linear-gradient(160deg, #1b202b, #11141b);
+  box-shadow: 0 0 0 1px var(--hair), 0 6px 16px rgba(0, 0, 0, 0.3); color: #fff; text-align: left;
+  transition: box-shadow var(--anim), transform var(--anim);
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"]:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 8px 20px rgba(0, 0, 0, 0.38); }
+:root[data-theme="premium"] .scene-pictures .scene-tabs button[role="tab"] > .scene-pic {
+  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; object-fit: cover;
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"]::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5, 7, 10, 0) 0%, rgba(5, 7, 10, 0.88) 78%);
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"] > .ellipsis {
+  position: absolute; left: 9px; right: 30px; bottom: 7px; z-index: 2;
+  font-size: 12px; font-weight: 500; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"] > .num {
+  position: absolute; right: 8px; bottom: 7px; z-index: 2; font-size: 11px; color: #c9cfda;
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"][aria-selected="true"] {
+  box-shadow: 0 0 0 1.5px var(--accent), 0 8px 20px rgba(0, 0, 0, 0.38);
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"].armed {
+  box-shadow: 0 0 0 2px var(--ok), 0 0 10px rgba(47, 210, 122, 0.2);
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"].program {
+  box-shadow: 0 0 0 2px var(--live), 0 0 10px rgba(255, 51, 71, 0.25);
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"]:is(.program, .armed)::after {
+  position: absolute; top: 7px; left: 7px; z-index: 2; padding: 3px 6px; border-radius: 4px;
+  font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; line-height: 1;
+}
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"].program::after { content: "PGM"; background: var(--live-deep); color: #fff; }
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"].armed:not(.program)::after { content: "PVW"; background: #157a45; color: #fff; }
+:root[data-theme="premium"] .scene-tabs .scene-tab > button.scene-edit:not(.btn) {
+  position: absolute; top: 6px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: 7px;
+  background: rgba(8, 10, 14, 0.72); color: #fff; font-size: 13px; opacity: 0; transition: opacity var(--anim), background var(--anim);
+}
+:root[data-theme="premium"] .scene-tab:hover > button.scene-edit:not(.btn),
+:root[data-theme="premium"] .scene-tab:focus-within > button.scene-edit:not(.btn) { opacity: 1; transition: none; }
+:root[data-theme="premium"] .scene-tabs .scene-tab > button.scene-edit:not(.btn):hover,
+:root[data-theme="premium"] .scene-tabs .scene-tab > button.scene-edit:not(.btn):focus-visible { background: var(--take-top); color: #fff; }
+@media (hover: none) { :root[data-theme="premium"] .scene-tabs .scene-tab > button.scene-edit:not(.btn) { opacity: 1; } }
+:root[data-theme="premium"] gmx-scenes > p, :root[data-theme="premium"] gmx-scenes .dim { color: var(--faint); }
+
+/* ------------------------------------------------------------ tiles */
+
+:root[data-theme="premium"] .gallery { gap: 12px; padding: 12px; }
+:root[data-theme="premium"] .tile {
+  border: 1px solid var(--hair); border-radius: var(--radius); background: var(--panel2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28); transition: border-color var(--anim), box-shadow var(--anim);
+}
+:root[data-theme="premium"] .tile:hover { border-color: rgba(255, 255, 255, 0.16); }
+:root[data-theme="premium"] .tile.selected { border-color: rgba(123, 147, 255, 0.7); background: var(--panel2); box-shadow: 0 0 0 1px rgba(123, 147, 255, 0.35), 0 6px 18px rgba(0, 0, 0, 0.28); }
+:root[data-theme="premium"] .tile.program { border-color: rgba(255, 51, 71, 0.9); box-shadow: 0 0 0 1px rgba(255, 51, 71, 0.3), 0 0 22px rgba(255, 51, 71, 0.22); }
+:root[data-theme="premium"] .tile.armed { border-color: rgba(47, 210, 122, 0.85); box-shadow: 0 0 0 1px rgba(47, 210, 122, 0.25), 0 0 18px rgba(47, 210, 122, 0.16); }
+:root[data-theme="premium"] .tile .pic { border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+:root[data-theme="premium"] .tile .bar {
+  padding: 7px 10px 2px; gap: 7px; background: transparent; border-top: 0; border-left: 0;
+}
+:root[data-theme="premium"] .tile .bar::before {
+  content: ""; width: 3px; height: 12px; border-radius: 2px; flex: none; background: var(--tile-color, var(--kind-other)); opacity: 0.85;
+}
+:root[data-theme="premium"] .tile .bar .drag-handle { display: none; }
+:root[data-theme="premium"] .tile .name { font-size: 12.5px; font-weight: 500; }
+:root[data-theme="premium"] .tile .playback { padding: 0 10px 6px 20px; font-size: 11px; color: var(--faint); }
+:root[data-theme="premium"] .tile .badge {
+  top: 7px; left: 7px; padding: 2px 6px; border-radius: 5px; font-size: 11px; font-weight: 600; line-height: 1.2;
+  background: rgba(8, 10, 14, 0.7); color: #e9ecf2; font-variant-numeric: tabular-nums;
+}
+:root[data-theme="premium"] .tile .strip { background: linear-gradient(180deg, rgba(8, 10, 14, 0), rgba(8, 10, 14, 0.85)); }
+:root[data-theme="premium"] .tile .gear { color: var(--faint); }
+:root[data-theme="premium"] .tile .lane { padding: 0 10px 8px; gap: 8px; }
+:root[data-theme="premium"] .tile .lane .btn { padding: 2px 8px; font-size: 11px; border-radius: 6px; }
+:root[data-theme="premium"] .tile .lane .repeat.on { background: rgba(123, 147, 255, 0.14); color: #c8d3ff; border-color: rgba(123, 147, 255, 0.35); box-shadow: none; }
+:root[data-theme="premium"] .tile .lane .num { color: var(--faint); font-size: 11px; }
+:root[data-theme="premium"] .source-add-tile { border: 1px dashed rgba(255, 255, 255, 0.14); color: var(--faint); border-radius: var(--radius); }
+:root[data-theme="premium"] .source-add-tile:hover, :root[data-theme="premium"] .source-add-tile:focus-visible { border-color: rgba(123, 147, 255, 0.6); color: var(--text); background: rgba(123, 147, 255, 0.06); }
+:root[data-theme="premium"] .tile .scene-edit, :root[data-theme="premium"] .scene-add-source { background: rgba(8, 10, 14, 0.72); border: 0; border-radius: 8px; color: #fff; }
+
+/* ------------------------------------------------------------ outputs */
+
+:root[data-theme="premium"] .out-tabs { border: 1px solid var(--hair); border-radius: 8px; background: rgba(0, 0, 0, 0.2); padding: 2px; }
+:root[data-theme="premium"] .out-tabs button { border-radius: 6px; padding: 4px 10px; }
+:root[data-theme="premium"] .out-tabs [aria-selected=true] { background: rgba(255, 255, 255, 0.08); }
+:root[data-theme="premium"] .output-row {
+  gap: 4px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; background: rgba(255, 255, 255, 0.02);
+}
+:root[data-theme="premium"] .output-row + .output-row { border-top: 1px solid var(--hair); margin-top: 8px; }
+:root[data-theme="premium"] .output-row strong { font-weight: 600; }
+:root[data-theme="premium"] .output-row .btn.icon { padding: 3px 9px; font-size: 12px; }
+:root[data-theme="premium"] .output-detail { color: var(--faint); padding-left: 30px; }
+:root[data-theme="premium"] .output-detail .num { font-variant-numeric: tabular-nums; color: var(--faint); }
+:root[data-theme="premium"] .out-icon { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); color: var(--dim); flex: none; }
+:root[data-theme="premium"] .out-icon svg { width: 14px; height: 14px; }
+:root[data-theme="premium"] .needs-key { color: var(--warn); }
+
+/* A dot that is live breathes, so a glance tells live from merely green. */
+:root[data-theme="premium"] .dot { width: 8px; height: 8px; }
+:root[data-theme="premium"] .dot.live { background: var(--ok); box-shadow: 0 0 0 0 rgba(47, 210, 122, 0.6); animation: pm-pulse 2s ease-out infinite; }
+:root[data-theme="premium"] .tile .dot.live, :root[data-theme="premium"] .tally .dot { animation: none; }
+:root[data-theme="premium"] .dot.failed, :root[data-theme="premium"] .dot.error { background: var(--bad); }
+@keyframes pm-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(47, 210, 122, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(47, 210, 122, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(47, 210, 122, 0); }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-theme="premium"] .dot.live { animation: none; } }
+
+/* ------------------------------------------------------------ the rest */
+
+:root[data-theme="premium"] .dialog, :root[data-theme="premium"] .palette .box {
+  background: var(--panel2); border: 1px solid var(--hair); border-radius: 14px; box-shadow: var(--shadow);
+}
+:root[data-theme="premium"] .dialog > header, :root[data-theme="premium"] .dialog > footer { border-color: var(--hair); padding: 14px 16px; }
+:root[data-theme="premium"] .dialog > .body { padding: 16px; }
+:root[data-theme="premium"] .menu { background: #171b24; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 5px; box-shadow: var(--shadow); }
+:root[data-theme="premium"] .menu button { border-radius: 6px; padding: 6px 10px; }
+:root[data-theme="premium"] .menu button:hover, :root[data-theme="premium"] .menubar-drop button:focus { background: rgba(255, 255, 255, 0.06); }
+:root[data-theme="premium"] .menu hr { border-top-color: var(--hair); }
+:root[data-theme="premium"] .toast { background: #1a1e28; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; }
+:root[data-theme="premium"] .tabs button.on { border-bottom-color: var(--accent); }
+:root[data-theme="premium"] .kindtile, :root[data-theme="premium"] .picker-row, :root[data-theme="premium"] .welcome-tile {
+  background: rgba(255, 255, 255, 0.025); border: 1px solid var(--hair); border-radius: var(--radius);
+}
+:root[data-theme="premium"] .kindtile:hover, :root[data-theme="premium"] .welcome-tile:hover:not(:disabled) { border-color: rgba(123, 147, 255, 0.5); background: rgba(123, 147, 255, 0.05); }
+:root[data-theme="premium"] .panel-section { border-color: var(--hair); }
+:root[data-theme="premium"] .form fieldset { border-color: var(--hair); border-radius: var(--radius); }
+:root[data-theme="premium"] * { scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+:root[data-theme="premium"] .output-row > .row > .sm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+:root[data-theme="premium"] .output-row > .row > strong { flex: none; }
+/* Stop and Remove are there when wanted, quiet until pointed at. */
+:root[data-theme="premium"] .output-row .btn.danger { color: var(--dim); }
+:root[data-theme="premium"] .output-row .btn.danger:hover:not(:disabled), :root[data-theme="premium"] .output-row .btn.danger:focus-visible { color: var(--bad); }
+:root[data-theme="premium"] .still-running {
+  background: linear-gradient(90deg, rgba(255, 51, 71, 0.1), rgba(24, 28, 37, 0.96) 40%); border-bottom: 1px solid rgba(255, 51, 71, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); backdrop-filter: none; padding: 8px 16px;
+}
+
+/* ------------------------------------------------------------ instrument */
+
+/* The header's health: format and what is going out, as quiet readouts. */
+:root[data-theme="premium"] .hdr-health { display: inline-flex; gap: 6px; align-items: center; }
+:root[data-theme="premium"] .hdr-chip {
+  font-size: 11.5px; font-weight: 500; color: var(--dim); padding: 3px 8px; border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--hair); white-space: nowrap;
+}
+:root[data-theme="premium"] .hdr-out { color: #8ee8b6; border-color: rgba(47, 210, 122, 0.3); background: rgba(47, 210, 122, 0.07); }
+:root[data-theme="premium"] .hdr-meter { width: 132px !important; }
+:root[data-theme="premium"] .hdr-meter .meter.h { width: 132px !important; height: 9px !important; padding: 1px; background: rgba(0, 0, 0, 0.35); border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hair); }
+:root[data-theme="premium"] .hdr-peak { color: var(--faint); font-size: 11px; }
+/* Cut to black is an emergency action: set apart, outlined, never loud. */
+:root[data-theme="premium"] .hdr-black {
+  margin-left: 6px; color: #ffb3ba; border-color: rgba(255, 51, 71, 0.35); background: rgba(255, 51, 71, 0.05);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+}
+:root[data-theme="premium"] .hdr-black:hover:not(:disabled) { background: rgba(255, 51, 71, 0.14); border-color: rgba(255, 51, 71, 0.6); }
+:root[data-theme="premium"] .hdr-black::before { content: ""; display: inline-block; width: 1px; height: 18px; margin: 0 10px 0 -18px; vertical-align: middle; background: var(--hair); }
+
+/* The programme's sound at the picture's right edge, with its scale. */
+.pgm-meter { display: none; }
+:root[data-theme="premium"] gmx-program .program.monitor-pane { position: relative; }
+:root[data-theme="premium"] .pgm-meter {
+  display: flex; gap: 3px; position: absolute; right: 8px; top: 46px; bottom: 12px; z-index: 2; pointer-events: none;
+}
+:root[data-theme="premium"] .pgm-meter .meter { width: 11px; height: 100%; padding: 2px; gap: 2px; background: rgba(0, 0, 0, 0.55); border-radius: 3px; }
+:root[data-theme="premium"] .pgm-scale { position: relative; width: 18px; height: 100%; }
+:root[data-theme="premium"] .pgm-scale span {
+  position: absolute; right: 0; transform: translateY(50%); font-size: 9px; line-height: 1; color: rgba(233, 236, 242, 0.75);
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000;
+}
+
+/* Tabs in a dock group stay on one line and scroll, rather than wrapping. */
+:root[data-theme="premium"] .dock-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+:root[data-theme="premium"] .dock-tabs::-webkit-scrollbar { display: none; }
+/* The layout hint is for a first visit; the button stays. */
+:root[data-theme="premium"] .dock-hint { display: none; }
+:root[data-theme="premium"] .pgm-meter .meter { align-items: stretch; }
+:root[data-theme="premium"] .pgm-meter .meter .ch { height: 100%; flex: 1 1 0; }
+:root[data-theme="premium"] .pgm-meter .meter .fill { top: 0; }
+
+/* ------------------------------------------------------------ console */
+
+:root[data-theme="premium"] .take-bar { padding-bottom: 2px; }
+:root[data-theme="premium"] .tp-quick-lengths { gap: 4px; }
+:root[data-theme="premium"] .tp-quick-length { min-height: 28px; border-radius: 6px; background: transparent; color: var(--dim); font-size: 11.5px; }
+:root[data-theme="premium"] .tp-quick-length[aria-pressed="true"] { color: var(--text); background: rgba(123, 147, 255, 0.1); border-color: rgba(123, 147, 255, 0.4); }
+:root[data-theme="premium"] .take-bar .black-button {
+  min-height: 38px; border-radius: 7px; font-size: 11.5px; letter-spacing: 0.18em; color: #ffb3ba;
+  background: rgba(255, 51, 71, 0.05); border-color: rgba(255, 51, 71, 0.32);
+}
+:root[data-theme="premium"] .take-bar .black-button:hover:not(:disabled) { background: rgba(255, 51, 71, 0.14); border-color: rgba(255, 51, 71, 0.6); color: #fff; }
+/* With the bank on screen, Black lives there and the header keeps its room. */
+:root[data-theme="premium"] body:has(.take-bar .black-button) .hdr-black { display: none; }
+
+/* Wider programme meters. */
+:root[data-theme="premium"] .pgm-meter .meter { width: 18px; }
+
+/* Less chrome above the monitors. */
+:root[data-theme="premium"] .dock-toolbar { padding: 3px 12px; gap: 8px; min-height: 0; }
+:root[data-theme="premium"] .dock-toolbar > span:first-child { display: none; }
+:root[data-theme="premium"] .dock-toolbar .btn { padding: 2px 9px; font-size: 12px; color: var(--dim); background: transparent; border-color: transparent; }
+:root[data-theme="premium"] .dock-toolbar .btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+:root[data-theme="premium"] .monitor-controls { padding: 4px 12px; }
+:root[data-theme="premium"] .monitor-controls > .grow {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+:root[data-theme="premium"] .monitor-controls::before { content: ""; flex: 1 1 auto; }
+:root[data-theme="premium"] .monitor-controls .btn { padding: 2px 10px; font-size: 12px; }
+:root[data-theme="premium"] .monitor-controls > .sm { color: var(--faint); }
+
+/* Filter chips and actions in the asset panels read as chips, not buttons. */
+:root[data-theme="premium"] gmx-graphics .btn, :root[data-theme="premium"] gmx-media .btn { padding: 3px 10px; font-size: 12px; }
+:root[data-theme="premium"] .dock-tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+:root[data-theme="premium"] .dock-tab { padding: 7px 9px; }
+
+/* ------------------------------------------------------------ round three */
+
+/* Tighter corners: an instrument, not a dashboard. */
+:root { --radius: 6px; --radius-sm: 5px; }
+:root[data-theme="premium"] .take-bar .take-button { border-radius: 6px; }
+:root[data-theme="premium"] .take-bar .cut-button, :root[data-theme="premium"] .tp-current,
+:root[data-theme="premium"] .fx-open, :root[data-theme="premium"] .take-bar .black-button,
+:root[data-theme="premium"] .tp-pick, :root[data-theme="premium"] .tp-quick-length { border-radius: 5px; }
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"] { border-radius: 4px; }
+:root[data-theme="premium"] .output-row { border-radius: 6px; }
+:root[data-theme="premium"] .tally, :root[data-theme="premium"] .pill, :root[data-theme="premium"] .hdr-chip { border-radius: 4px; }
+
+/* Take says what it will do. */
+:root[data-theme="premium"] .take-bar .take-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+:root[data-theme="premium"] .take-bar .take-button[data-next]::after {
+  content: attr(data-next); font-size: 10.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: none; color: rgba(225, 232, 255, 0.78);
+}
+/* Cut is a real control, a step below Take. */
+:root[data-theme="premium"] .take-bar .cut-button { color: var(--text); background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); }
+:root[data-theme="premium"] .take-bar .cut-button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+
+/* Tabs wrap tightly rather than hiding past the edge. */
+:root[data-theme="premium"] .dock-tabs { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 2px 6px; }
+:root[data-theme="premium"] .dock-tab { padding: 5px 8px; min-height: 26px; font-size: 11.5px; }
+
+/* The layout controls are in View, Panels and layout; the bar goes. */
+:root[data-theme="premium"] gmx-shell.has-workspace { grid-template-rows: auto 0 minmax(0, 1fr); }
+:root[data-theme="premium"] .has-workspace > .dock-toolbar { display: none; }
+@media (max-width: 760px) {
+  :root[data-theme="premium"] gmx-shell.has-workspace { grid-template-rows: auto auto minmax(0, 1fr); }
+  :root[data-theme="premium"] .has-workspace > .dock-toolbar { display: flex; }
+}
+:root[data-theme="premium"] .dock-title { min-height: 30px; }
+
+/* Meters: a peak readout that reads, and thresholds in the fill. */
+:root[data-theme="premium"] .hdr-peak { color: var(--dim); font-size: 11.5px; min-width: 3.6em; }
+:root[data-theme="premium"] .tile:focus-within .strip { transition: none; }
+
+/* ------------------------------------------------------------ round four */
+
+/* The bank fills its column: Take and Cut are the big keys. */
+:root[data-theme="premium"] .take-bar .take-button { min-height: 104px; }
+:root[data-theme="premium"] .take-bar .cut-button { min-height: 52px; }
+
+/* A compact lower third: smaller scene cards, slimmer source cards. */
+:root[data-theme="premium"] .scene-tabs { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+:root[data-theme="premium"] .scene-tabs .scene-tab > button[role="tab"] > .ellipsis { font-size: 11.5px; bottom: 5px; }
+:root[data-theme="premium"] .tile .playback { display: none; }
+:root[data-theme="premium"] .tile .bar { padding: 6px 10px 2px; }
+:root[data-theme="premium"] .tile .lane { padding-bottom: 6px; }
+:root[data-theme="premium"] .tile.has-lane { --under-bar: calc(34px + var(--lh) * var(--fs-sm)); }
+
+/* One status cluster: uptime is labelled so it is not read as a second
+   on air clock. */
+:root[data-theme="premium"] .hdr-uptime::before { content: "UP "; font-size: 10px; letter-spacing: 0.1em; color: var(--faint); }
+:root[data-theme="premium"] .hdr-uptime, :root[data-theme="premium"] .hdr-backend { font-size: 11.5px; }
+:root[data-theme="premium"] .hdr-health { padding-left: 10px; border-left: 1px solid var(--hair); }
+
+/* The Audio panel reads as a desk: wide meters with their numbers. */
+:root[data-theme="premium"] .audio-master { gap: 14px; padding: 14px 12px; border-bottom: 1px solid var(--hair); }
+:root[data-theme="premium"] .audio-master .meter, :root[data-theme="premium"] .audio-channel .meter { height: 10px; padding: 1px; background: rgba(0, 0, 0, 0.35); border-radius: 3px; }
+:root[data-theme="premium"] .audio-channel { border-bottom: 1px solid var(--hair); }
+
+/* ------------------------------------------------------------ round five */
+
+/* The programme meter has a gutter of its own beside the picture. */
+:root[data-theme="premium"] gmx-program .program.monitor-pane > canvas,
+:root[data-theme="premium"] gmx-program .program.monitor-pane > img { width: calc(100% - 40px) !important; }
+:root[data-theme="premium"] .pgm-meter { right: 4px; }
+:root[data-theme="premium"] .pgm-scale span { color: var(--faint); text-shadow: none; }
+
+/* Depth from surfaces, not outlines: cards inside a panel lose their border. */
+:root[data-theme="premium"] .tile { border-color: transparent; background: #1a1e28; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 12px rgba(0, 0, 0, 0.25); }
+:root[data-theme="premium"] .tile:hover { border-color: rgba(255, 255, 255, 0.12); }
+:root[data-theme="premium"] .output-row { border-color: transparent; background: rgba(255, 255, 255, 0.03); }
+:root[data-theme="premium"] .tp-current, :root[data-theme="premium"] .fx-open { border-color: transparent; background: rgba(255, 255, 255, 0.03); }
+
+/* A quieter add tile. */
+:root[data-theme="premium"] .source-add-tile { font-size: 12px; gap: 2px; border-color: rgba(255, 255, 255, 0.1); }
+:root[data-theme="premium"] .source-add-icon { font-size: 22px; }
+
+/* Calmer lettering on the bank. */
+:root[data-theme="premium"] .take-bar .take-button { letter-spacing: 0.14em; }
+:root[data-theme="premium"] .take-bar .cut-button, :root[data-theme="premium"] .take-bar .black-button { letter-spacing: 0.12em; }
+:root[data-theme="premium"] .tp-quick-length { font-size: 12px; font-weight: 500; }
+
+/* Help under the scenes is for a first visit: small and quiet. */
+:root[data-theme="premium"] gmx-scenes > .dim.sm.pad { font-size: 11.5px; color: var(--faint); max-width: 46ch; }
+
+/* Output health: one word per live destination, and the header's OUT chip
+   turns amber or red while any of them is behind. */
+:root[data-theme="premium"] .out-health { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; color: #8ee8b6; font-weight: 500; }
+:root[data-theme="premium"] .out-health::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+:root[data-theme="premium"] .out-health[data-level="warn"] { color: var(--warn); }
+:root[data-theme="premium"] .out-health[data-level="warn"]::before { background: var(--warn); }
+:root[data-theme="premium"] .out-health[data-level="bad"] { color: var(--bad); }
+:root[data-theme="premium"] .out-health[data-level="bad"]::before { background: var(--bad); }
+:root[data-theme="premium"] .hdr-out[data-level="warn"] { color: var(--warn); border-color: rgba(245, 184, 74, 0.35); background: rgba(245, 184, 74, 0.08); }
+:root[data-theme="premium"] .hdr-out[data-level="bad"] { color: var(--bad); border-color: rgba(232, 119, 107, 0.4); background: rgba(232, 119, 107, 0.1); }
+
+/* The peak hold on every meter: a bright hairline that lingers. */
+:root[data-theme="premium"] .meter .hold { background: #f4f6fa; opacity: 0.85; border-radius: 1px; box-shadow: 0 0 4px rgba(255, 255, 255, 0.35); }
+:root[data-theme="premium"] .tile .meter .hold { box-shadow: none; }

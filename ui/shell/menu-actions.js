@@ -73,6 +73,10 @@ const ACTIONS = {
     else w.show(id);
   },
   "view.studio": () => setSetting("producer", !settings().producer),
+  "view.layout": () => {
+    const w = workspace();
+    if (w) import("./dock-menu.js").then((m) => m.workspaceMenu(w));
+  },
   "view.reset-layout": () => workspace()?.reset(),
   "view.volunteer": () => import("./dock-presets.js").then((m) => m.useReady(workspace(), m.READY[0])),
   "view.theme": (client, id) => applyTheme(id),

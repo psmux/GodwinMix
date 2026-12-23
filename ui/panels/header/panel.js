@@ -11,6 +11,7 @@ import { programLabel } from "../../client/store.js";
 import { menubar } from "../../shell/menubar.js";
 import { showTabs } from "../../shell/show-tabs.js";
 import { presenceButton } from "../../shell/presence.js";
+import { healthCluster } from "./health.js";
 
 class HeaderPanel extends HTMLElement {
   static get panel() {
@@ -33,6 +34,7 @@ class HeaderPanel extends HTMLElement {
     this.peak = el("span.num.sm.dim.hdr-peak", { style: { minWidth: "3.2em" } });
     this.uptime = el("span.num.sm.dim.hdr-uptime");
     this.backend = el("span.sm.faint.ellipsis.hdr-backend");
+    this.health = healthCluster(this.client);
     // A button since 0.3: a tester streamed to YouTube and found nothing on
     // the page that stopped it. It opens What is running, which does.
     this.destinations = el("button.pill.hdr-dest", { text: "No destinations", "aria-haspopup": "dialog" });
@@ -62,6 +64,7 @@ class HeaderPanel extends HTMLElement {
       // How many other people are operating this mixer, from a phone or a
       // desk. Hidden while there is nobody else.
       presenceButton(this.client),
+      this.health.node,
       this.uptime,
       this.backend,
       el("button.btn.hdr-black", {
@@ -163,6 +166,7 @@ class HeaderPanel extends HTMLElement {
       : "";
     // The destinations pill is written by `running-watch.js`.
     this.renderRecording(s.outputs || []);
+    this.health.update(s.outputs || []);
     this.ad.hidden = !(s.ad && s.ad.on_air);
   }
 }

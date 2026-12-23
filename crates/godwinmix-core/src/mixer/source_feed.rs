@@ -1,6 +1,6 @@
 //! One source at full size, on the mixer thread.
 //!
-//! The multiview cell of a source is a fraction of a 1920 pixel sheet, which
+//! The multiview cell of a source is a fraction of the sheet, which
 //! is right for picking a camera and too small to read a web page by. Interact
 //! asks for `/mjpeg/{source}?full=1` instead, and this puts the programme
 //! feed's chain (`preview/feed_branch.rs`) on the source's own tee, at the

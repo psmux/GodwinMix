@@ -31,7 +31,7 @@ export const NEVER = [
 ];
 
 /** The page's own files. A path under none of these is left alone. */
-const DIRS = ["/client/", "/shell/", "/panels/", "/kits/", "/themes/", "/icons/", "/join/"];
+const DIRS = ["/client/", "/shell/", "/panels/", "/kits/", "/themes/", "/icons/", "/fonts/", "/join/"];
 const FILES = ["/", "/index.html", "/boot.js", "/manifest.webmanifest", "/offline.html"];
 const PAGES = ["/", "/index.html", "/join", "/join/", "/join/index.html"];
 

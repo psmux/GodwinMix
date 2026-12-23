@@ -1,10 +1,11 @@
 //! The programme at full quality, for a full screen output on a projector or
 //! a second monitor.
 //!
-//! The programme monitor in the UI is a cell cut out of the mosaic: at most
-//! 1920 pixels for the whole sheet, so a quarter or a ninth of that for the
-//! programme, at the mosaic's rate. That is right for an operator's monitor
-//! and wrong for a projector. This is the programme itself, off the raw
+//! The programme monitor in the UI was a cell cut out of the mosaic: a half,
+//! a third or a quarter of the sheet across, at the mosaic's rate. That is
+//! soft on a large monitor and wrong for a projector, so the UI's monitor
+//! reads this feed once it is wider than its cell, at its own device pixels
+//! up to 1920. This is the programme itself, off the raw
 //! programme tee, at the canvas's own size (or the display's, when that is
 //! smaller) and at the programme's own frame rate, one JPEG per frame.
 //!

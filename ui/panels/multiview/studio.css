@@ -140,3 +140,10 @@ body.producer .scene-tabs button.armed { border-bottom-color: var(--ok); }
   .fx-strip { animation: none; background-position: 50% 0; }
   .tp-moving .n, .tp-moving .o { animation: none; }
 }
+
+/* The lengths under the picks, and Black, last and apart from Take. */
+.tp-quick-lengths { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.tp-quick-length { min-height: 30px; padding: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.tp-quick-length[aria-pressed="true"] { color: var(--accent); background: var(--select-fill); border-color: var(--accent); }
+.take-bar .black-button { margin-top: auto; min-height: 36px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--fs-sm); }
+@container (max-width: 500px) { .take-bar .black-button { margin-top: 0; } }

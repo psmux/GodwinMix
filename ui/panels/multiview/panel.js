@@ -16,8 +16,10 @@ import { settings, setSetting, onSettingsChanged } from "../../shell/settings.js
 import { errorToast } from "../../shell/toast.js";
 import { mosaicWanted } from "./wanted.js";
 import { lazyBanner } from "../sources/backup-slot.js";
-import { attachCell, monitorFps, mosaicRate, rateMenu } from "./monitor-rate.js";
+import { mosaicRate, rateMenu } from "./monitor-rate.js";
+import { programmeFeedWidth, releaseFeed, showProgramme } from "./programme-picture.js";
 import { register } from "../../shell/commands.js";
+import { programmeMeter } from "./programme-meter.js";
 
 // Full screen and a display of its own, loaded the first time either is used.
 const fullscreen = () => import("../programme/fullscreen.js");
@@ -59,6 +61,8 @@ class ProgramPanel extends HTMLElement {
         onclick: () => displays().then((m) => m.chooseDisplay()),
       }),
     ]), this.canvas, this.still, this.note]);
+    this.pgmMeter = programmeMeter();
+    monitor.appendChild(this.pgmMeter.node);
     // A double click on the picture is full screen, as in any video player.
     this.canvas.addEventListener("dblclick", () => fullscreen().then((m) => m.toggleFullscreen(this.client)));
     this.row = el("div.monitor-stage", {}, [monitor]);
@@ -75,6 +79,7 @@ class ProgramPanel extends HTMLElement {
     this.append(this.row, this.backups.node, this.bar);
 
     this.offs = [
+      this.pgmMeter.off,
       this.client.onRender((s) => this.render(s)),
       on(document, "visibilitychange", () => this.retune()),
       this.client.on("frame", () => {
@@ -206,13 +211,11 @@ class ProgramPanel extends HTMLElement {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    const rate = monitorFps("programme");
-    if (cell !== this.attachedCell || rate !== this.attachedRate || (!this.detach && cell !== null)) {
-      if (this.detach) this.detach();
-      this.detach = cell === null ? null : attachCell(this.client.sheet, this.canvas, cell, "programme");
-      this.attachedCell = cell;
-      this.attachedRate = rate;
-    }
+    // Past its cell's width the monitor reads the programme feed instead,
+    // so it is as sharp as the screen it is on (programme-picture.js). Held
+    // while a resize settles, like the sheet, so a drag asks nothing.
+    const feed = this.resizeTimer && this.feedWant ? this.feedWidth : programmeFeedWidth(w, width, s.multiview.cols);
+    showProgramme(this, cell, feed);
   }
 
   /** The preview pane is Studio mode's, in studio.js, loaded when first on. */
@@ -231,10 +234,12 @@ class ProgramPanel extends HTMLElement {
       this.want.release();
       this.want = null;
     }
+    releaseFeed(this);
     if (this.detach) {
       this.detach();
       this.detach = null;
     }
+    this.attachedCell = undefined;
     this.releasePreview();
   }
 

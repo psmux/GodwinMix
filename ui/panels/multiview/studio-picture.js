@@ -13,7 +13,7 @@
 //   same mosaic, cell by cell at the scene's boxes, as the Scenes panel draws
 //   its pictures. Nothing more is asked of the core for it.
 
-import { sheetWidthFor } from "../../client/frames.js";
+import { pictureWidthFor } from "../../client/frames.js";
 import { settings } from "../../shell/settings.js";
 import { drawScene } from "../scenes/draw.js";
 import { sceneKit } from "./studio-next.js";
@@ -35,7 +35,7 @@ export function retunePreview(panel, s) {
   // the same picture again: the programme return, with the scene's filters
   // and keys. Drawn from the raw cells it showed Scene 2 in colour beside a
   // black and white Programme.
-  if (next.why === "live") return showTile(panel, panel.programCell(s));
+  if (next.why === "live") return panel.feedWant ? showFeed(panel) : showTile(panel, panel.programCell(s));
   if (next.kind === "source") return showTile(panel, cellOf(s, next.id));
   if (next.why !== "armed") return showDrawn(panel);
   showStream(panel);
@@ -51,6 +51,21 @@ function showTile(panel, cell) {
     panel.detachPreview = attachCell(panel.client.sheet, panel.previewCanvas, cell, "preview");
     panel.previewCell = cell;
     panel.previewRate = rate;
+  }
+  size(panel);
+}
+
+/**
+ * What is on air, from the programme feed the Programme monitor already
+ * holds once it is wider than its cell: the same sharp picture, at no cost.
+ */
+function showFeed(panel) {
+  releaseStream(panel);
+  stopDrawing(panel);
+  if (!panel.previewFeed) {
+    detach(panel);
+    panel.detachPreview = panel.client.programme.attach(panel.previewCanvas);
+    panel.previewFeed = true;
   }
   size(panel);
 }
@@ -76,12 +91,14 @@ function showDrawn(panel) {
 
 function showStream(panel) {
   stopDrawing(panel);
-  if (panel.previewCell !== undefined) detach(panel);
+  if (panel.previewCell !== undefined || panel.previewFeed) detach(panel);
   const box = panel.previewCanvas.getBoundingClientRect();
   // The core makes this stream for this page alone, so the cap is asked of it.
   const fps = monitorFps("preview");
-  // One picture rather than a sheet, so one cell across.
-  const width = panel.resizeTimer && panel.previewWant ? panel.lastPreviewWidth : sheetWidthFor(box.width || 320, 1);
+  // One picture, at the pane's device pixels up to 1080p. The core makes
+  // its tiles to match (`multiview::tile_width_for`), so the armed scene is
+  // as sharp as the pane.
+  const width = panel.resizeTimer && panel.previewWant ? panel.lastPreviewWidth : pictureWidthFor(box.width || 320);
   if (!panel.previewWant) panel.previewWant = panel.client.want("preview", { fps, width });
   else if (width !== panel.lastPreviewWidth || fps !== panel.lastPreviewFps) {
     panel.previewWant.update({ fps, width });
@@ -120,6 +137,7 @@ function detach(panel) {
   if (panel.detachPreview) panel.detachPreview();
   panel.detachPreview = null;
   panel.previewCell = undefined;
+  panel.previewFeed = false;
 }
 
 export function releasePreview(panel) {

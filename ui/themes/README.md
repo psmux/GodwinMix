@@ -3,9 +3,16 @@
 A theme is one CSS file. No build step, no preprocessor, no JavaScript. You copy
 a file, change some colours, and the page looks different.
 
+## The default
+
+`premium.css` (Studio in the picker) is the default. Unlike the others it also
+carries structure, every rule of it under `:root[data-theme="premium"]`, so it
+is inert under another theme, and it links Inter from `../fonts/`. `dark.css`
+is the look from before, called Classic dark in the picker.
+
 ## Adding one
 
-1. Copy `dark.css` to `midnight.css` in this directory.
+1. Copy `dark.css` to `midnight.css` in this directory (it is the short one).
 2. Change the values. Keep the property names exactly as they are.
 3. Add one line to the list in `../shell/theme.js`:
 

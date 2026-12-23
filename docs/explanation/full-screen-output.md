@@ -20,6 +20,11 @@ That is the right picture for an operator watching six things at once, and
 the wrong one for a projector. Stretching it to full screen gives a soft
 picture at the wrong frame rate.
 
+The monitor itself now reads the programme feed described below once it is
+wider than its cell, at its own device pixels up to 1920 and at its own rate,
+and goes back to the cell when it is not; the sheet a page asks for is at most
+2560 pixels, and the core takes up to 3840.
+
 ## The three candidates
 
 **A native video sink.** The core, or the desktop app, opens a window with

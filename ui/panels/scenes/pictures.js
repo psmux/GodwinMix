@@ -73,7 +73,7 @@ export class ScenePictures {
   /** A canvas in every tab and tile, made the first time each is seen. */
   sync() {
     for (const tab of this.panel.tabs.values()) {
-      if (!tab.querySelector(":scope > canvas")) tab.prepend(el("canvas.scene-pic", { width: 96, height: 54, "aria-hidden": "true" }));
+      if (!tab.querySelector(":scope > canvas")) tab.prepend(el("canvas.scene-pic", { width: 192, height: 108, "aria-hidden": "true" }));
     }
     for (const tile of this.panel.tiles.values()) {
       if (!tile.face.querySelector(":scope > canvas")) tile.face.prepend(el("canvas.scene-pic", { width: 320, height: 180, "aria-hidden": "true" }));

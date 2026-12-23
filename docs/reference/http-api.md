@@ -32,7 +32,7 @@ these and nothing else. A generated `openapi.json` and a `protocol.md` from
 | `POST /api/v1/tasks/{id}/cancel` | ask one to stop, cooperatively |
 | `GET /api/snapshot/sheet.jpg` | every source and the programme in one mosaic JPEG; `?width=N` scales it |
 | `GET /api/snapshot/program.jpg` | the programme alone, taken from the programme itself rather than the mosaic: `?width=N` is honoured up to the canvas's width. No mosaic is built for it |
-| `GET /api/snapshot/{source_id}.jpg` | one source alone, cut from its cell on the mosaic. A `?width=N` wider than the cell holds the mosaic wider for as long as stills are being asked for, up to a 1920 wide mosaic, so a source's still is at most its cell at that size: 960 with two cells, 640 with three columns |
+| `GET /api/snapshot/{source_id}.jpg` | one source alone, cut from its cell on the mosaic. A `?width=N` wider than the cell holds the mosaic wider for as long as stills are being asked for, up to a 3840 wide mosaic, so a source's still is at most its cell at that size: 1920 with two cells, 1280 with three columns |
 | `POST /api/golive` | `{"url", "rtmp", "superimpose", "id"}`: add a page as a source, add the destination, take it once live; answers 202 |
 | `GET /ws` | JSON events and state, plus mosaic JPEGs as binary frames |
 

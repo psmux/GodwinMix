@@ -20,6 +20,7 @@ import { startRecording, recordingRow, recordingState, isRecording } from "./rec
 import { lazyAction } from "../../shell/lazy-action.js";
 import { addChannel } from "../channels/entry.js";
 import { failureLabel, failureAdvice, failureOf } from "./failure.js";
+import { platformIcon, rateMeter, fmtRate, healthOf } from "./out-meta.js";
 const addDestination = lazyAction(() => import("./destination.js").then(m => m.addDestination), "Add destination");
 const editDestination = lazyAction(() => import("./destination.js").then(m => m.editDestination), "Edit destination");
 const editHls = lazyAction(() => import("../renditions/hls-add.js").then(m => m.editHls), "Edit");
@@ -274,6 +275,8 @@ class OutputsPanel extends HTMLElement {
     const label = el("span.sm" + (needsKey ? ".needs-key" : ".dim"));
     const host = el("span.ellipsis.grow");
     const numbers = el("span.num");
+    const health = el("span.out-health", { hidden: true });
+    const rate = rateMeter();
     const advice = el("div.sm.output-advice", { hidden: true });
     const plan = el("div.output-plan");
     const extra = el("div");
@@ -282,6 +285,7 @@ class OutputsPanel extends HTMLElement {
     const node = el("div.output-row", {}, [
       el("div.row", {}, [
         dot,
+        platformIcon(output),
         el("strong", { text: output.id }),
         label,
         el("span.grow"),
@@ -321,7 +325,7 @@ class OutputsPanel extends HTMLElement {
           },
         }),
       ]),
-      el("div.row.sm.faint.output-detail", {}, [host, numbers]),
+      el("div.row.sm.faint.output-detail", {}, [health, host, numbers]),
       plan,
       advice,
       extra,
@@ -337,7 +341,11 @@ class OutputsPanel extends HTMLElement {
       write(dot, "title", next.state || "");
       write(label, "textContent", stateLabel(next));
       write(host, "textContent", hls ? "Served from this mixer's own port" : feedsChannel(next.id) || next.uri_host || "");
-      write(numbers, "textContent", `buffer ${Number(next.queue_secs || 0).toFixed(1)}s · ${next.reconnects || 0} reconnects`);
+      const how = healthOf(next);
+      write(health, "hidden", !how);
+      if (how) [health.textContent, health.dataset.level] = [how.text, how.level];
+      const sending = fmtRate(rate(next));
+      write(numbers, "textContent", `${sending ? sending + " · " : ""}buffer ${Number(next.queue_secs || 0).toFixed(1)}s · ${next.reconnects || 0} reconnects`);
       write(plan, "textContent", this.planText ? this.planText(next.id) : "");
       if (extra.update) extra.update(next);
     };

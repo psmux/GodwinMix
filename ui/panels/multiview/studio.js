@@ -18,6 +18,7 @@ import { settings } from "../../shell/settings.js";
 import { toast, errorToast } from "../../shell/toast.js";
 import { register } from "../../shell/commands.js";
 import { acquireScenes } from "../../shell/scene-session.js";
+import { blackButton, nameNext } from "./bank-extras.js";
 import { releasePreview, retunePreview } from "./studio-picture.js";
 import { render } from "./studio-armed.js";
 import { picker } from "./transition-picker.js";
@@ -59,10 +60,12 @@ function takeBar(panel) {
   });
   const armedScene = () => panel.armedScene || (panel.client && panel.client.state.preview) || null;
   panel.picker = picker({ client: panel.client || null, armedScene });
+  nameNext(panel.takeBtn, panel.picker);
   panel.effects = panel.client ? effects(panel.client) : null;
   panel.takeBar = el("div.take-bar", { role: "group", "aria-label": "Take" }, [
     el("div.take-main", {}, [panel.takeBtn, panel.cutBtn]),
-    el("div.take-more", {}, [panel.picker.el, panel.picker.picks, panel.effects ? panel.effects.button : null]),
+    el("div.take-more", {}, [panel.picker.el, panel.picker.picks, panel.picker.lengths, panel.effects ? panel.effects.button : null]),
+    blackButton(panel.client),
     // Fixed to the window when open, so the bar never has to make room.
     panel.picker.sheet, panel.effects ? panel.effects.sheet : null,
   ]);
@@ -112,9 +115,7 @@ export function build(panel) {
   );
 }
 
-function duration(panel) {
-  return panel.picker ? panel.picker.ms() : 500;
-}
+const duration = (panel) => (panel.picker ? panel.picker.ms() : 500);
 
 /** Shown in Studio mode and hidden, with its pictures let go, outside it. */
 export function show(panel, producer) {

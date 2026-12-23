@@ -266,6 +266,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("panels/header/running-model.js", include_str!("../../../ui/panels/header/running-model.js")),
     ("panels/header/running-watch.js", include_str!("../../../ui/panels/header/running-watch.js")),
     ("panels/header/running.js", include_str!("../../../ui/panels/header/running.js")),
+    ("panels/header/health.js", include_str!("../../../ui/panels/header/health.js")),
     ("panels/header/stop.js", include_str!("../../../ui/panels/header/stop.js")),
     ("panels/header/banner.js", include_str!("../../../ui/panels/header/banner.js")),
     ("panels/media/entry.js", include_str!("../../../ui/panels/media/entry.js")),
@@ -287,12 +288,16 @@ const ASSETS: &[(&str, &str)] = &[
     ("panels/multiview/studio.js", include_str!("../../../ui/panels/multiview/studio.js")),
     ("panels/multiview/transition-default.js", include_str!("../../../ui/panels/multiview/transition-default.js")),
     ("panels/multiview/transition-picker.js", include_str!("../../../ui/panels/multiview/transition-picker.js")),
+    ("panels/multiview/transition-lengths.js", include_str!("../../../ui/panels/multiview/transition-lengths.js")),
+    ("panels/multiview/bank-extras.js", include_str!("../../../ui/panels/multiview/bank-extras.js")),
     ("panels/multiview/fx-gallery.js", include_str!("../../../ui/panels/multiview/fx-gallery.js")),
     ("panels/multiview/studio.css", include_str!("../../../ui/panels/multiview/studio.css")),
     ("panels/multiview/studio-armed.js", include_str!("../../../ui/panels/multiview/studio-armed.js")),
     ("panels/multiview/studio-camera.js", include_str!("../../../ui/panels/multiview/studio-camera.js")),
     ("panels/multiview/studio-picture.js", include_str!("../../../ui/panels/multiview/studio-picture.js")),
     ("panels/multiview/monitor-rate.js", include_str!("../../../ui/panels/multiview/monitor-rate.js")),
+    ("panels/multiview/programme-picture.js", include_str!("../../../ui/panels/multiview/programme-picture.js")),
+    ("panels/multiview/programme-meter.js", include_str!("../../../ui/panels/multiview/programme-meter.js")),
     ("panels/multiview/studio-next.js", include_str!("../../../ui/panels/multiview/studio-next.js")),
     ("panels/multiview/studio-slots.js", include_str!("../../../ui/panels/multiview/studio-slots.js")),
     ("panels/multiview/studio-popover.js", include_str!("../../../ui/panels/multiview/studio-popover.js")),
@@ -301,6 +306,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("panels/multiview/transition-sheet.js", include_str!("../../../ui/panels/multiview/transition-sheet.js")),
     ("panels/outputs/destination.js", include_str!("../../../ui/panels/outputs/destination.js")),
     ("panels/outputs/failure.js", include_str!("../../../ui/panels/outputs/failure.js")),
+    ("panels/outputs/out-meta.js", include_str!("../../../ui/panels/outputs/out-meta.js")),
     ("panels/audio/panel.js", include_str!("../../../ui/panels/audio/panel.js")),
     ("panels/audio/chain.js", include_str!("../../../ui/panels/audio/chain.js")),
     ("panels/audio/chain.css", include_str!("../../../ui/panels/audio/chain.css")),
@@ -547,6 +553,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("shell/custom-style.js", include_str!("../../../ui/shell/custom-style.js")),
     ("shell/folder-picker.js", include_str!("../../../ui/shell/folder-picker.js")),
     ("shell/meter.js", include_str!("../../../ui/shell/meter.js")),
+    ("shell/meter-hold.js", include_str!("../../../ui/shell/meter-hold.js")),
     ("shell/modal.js", include_str!("../../../ui/shell/modal.js")),
     ("shell/scene-health.js", include_str!("../../../ui/shell/scene-health.js")),
     ("shell/palette.js", include_str!("../../../ui/shell/palette.js")),
@@ -587,6 +594,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("themes/dock.css", include_str!("../../../ui/themes/dock.css")),
     ("themes/touch.css", include_str!("../../../ui/themes/touch.css")),
     ("themes/phone.css", include_str!("../../../ui/themes/phone.css")),
+    ("themes/premium.css", include_str!("../../../ui/themes/premium.css")),
     ("themes/dark.css", include_str!("../../../ui/themes/dark.css")),
     ("themes/high-contrast.css", include_str!("../../../ui/themes/high-contrast.css")),
     ("themes/light.css", include_str!("../../../ui/themes/light.css")),
@@ -600,6 +608,10 @@ const IMAGES: &[(&str, &[u8])] = &[
     ("icons/icon-512.png", include_bytes!("../../../ui/icons/icon-512.png")),
     ("icons/maskable-512.png", include_bytes!("../../../ui/icons/maskable-512.png")),
     ("icons/apple-touch-icon.png", include_bytes!("../../../ui/icons/apple-touch-icon.png")),
+    // Inter, the Studio theme's one typeface, Latin and Latin Extended, under
+    // the SIL Open Font License beside it in ui/fonts.
+    ("fonts/inter-latin.woff2", include_bytes!("../../../ui/fonts/inter-latin.woff2")),
+    ("fonts/inter-latin-ext.woff2", include_bytes!("../../../ui/fonts/inter-latin-ext.woff2")),
 ];
 
 /// What the service worker's `BUILD` is replaced with: the version and a hash
@@ -1330,7 +1342,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_a_volunteer_opens_stays_under_408_kb() {
+    fn the_page_a_volunteer_opens_stays_under_468_kb() {
         // The budget from 07 Phase 3, against the set it was written about:
         // what a browser fetches to put a usable mixer on screen.
         //
@@ -1409,7 +1421,7 @@ mod tests {
         let mut bytes: usize = eager.iter().filter_map(|p| source_of(p)).map(|b| b.len()).sum();
         // The page itself and the stylesheets it links, which no module
         // imports and every browser fetches.
-        for extra in ["index.html", "themes/base.css", "themes/dock.css", "themes/touch.css", "themes/dark.css"] {
+        for extra in ["index.html", "themes/base.css", "themes/dock.css", "themes/touch.css", "themes/premium.css"] {
             bytes += source_of(extra).map(|b| b.len()).unwrap_or(0);
         }
         // Raised to 401 kB when the Guests and Replay panel entries landed
@@ -1429,10 +1441,18 @@ mod tests {
         // titles and tabs, the maximise and full screen buttons, a panel in
         // its own window and Esc. What those do loads on first use, from
         // shell/dock-view.js; only the buttons and the drag are here.
-        // Measured at 416603.
+        // Measured at 416603. Raised to 462 kB when the Studio theme became
+        // the default: the page now links themes/premium.css (43 kB, every
+        // rule scoped to its theme) where it linked the 1 kB dark.css, and
+        // gained the programme meter, the header's format and rate, the
+        // destinations' marks and rates, the lengths on the take bar, and the
+        // programme picture at the monitor's own size. Inter itself is a font
+        // file and is not counted. Measured at 471021. Raised to 468 kB for
+        // the peak hold drawn on every meter and the health word on each live
+        // destination. Measured at 475237.
         assert!(
-            bytes < 408 * 1024,
-            "the page loads {} files and {bytes} bytes, over the 408 kB budget",
+            bytes < 468 * 1024,
+            "the page loads {} files and {bytes} bytes, over the 468 kB budget",
             eager.len()
         );
     }
@@ -1456,7 +1476,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_with_the_composer_open_stays_under_518_kb() {
+    fn the_page_with_the_composer_open_stays_under_578_kb() {
         // The other half of the rule: the lazy set is not somewhere to hide
         // things. This is the heaviest thing a session can become, the page
         // plus the whole designer and the two kits only it uses, and it is the
@@ -1467,7 +1487,7 @@ mod tests {
         let mut everything = eager_set();
         everything.extend(closure_of("panels/composer/composer.js"));
         let mut bytes: usize = everything.iter().filter_map(|p| source_of(p)).map(|b| b.len()).sum();
-        for extra in ["index.html", "themes/base.css", "themes/dock.css", "themes/touch.css", "themes/dark.css", "panels/composer/composer.css"] {
+        for extra in ["index.html", "themes/base.css", "themes/dock.css", "themes/touch.css", "themes/premium.css", "panels/composer/composer.css"] {
             bytes += source_of(extra).map(|b| b.len()).unwrap_or(0);
         }
         // Raised to 504 kB with the page's own budget, for the same four, and
@@ -1493,8 +1513,12 @@ mod tests {
         // names, and back under with the same cuts: measured at 524464 bytes.
         // Raised to 518 kB with the page's own budget, for moving panels by
         // their tabs, maximise, full screen and panel windows; the composer's
-        // files did not grow. Measured at 529269 bytes.
-        assert!(bytes < 518 * 1024, "the page with the composer open is {bytes} bytes, over the 518 kB budget");
+        // files did not grow. Measured at 529269 bytes. Raised to 572 kB with
+        // the page's own budget, for the Studio theme becoming the default;
+        // the composer's files did not grow. Measured at 583687 bytes. Raised
+        // to 578 kB with the page's own budget, for the peak hold and the
+        // destinations' health. Measured at 587903 bytes.
+        assert!(bytes < 578 * 1024, "the page with the composer open is {bytes} bytes, over the 578 kB budget");
     }
 
     #[test]
@@ -2010,7 +2034,8 @@ mod tests {
     fn no_icon_is_empty_or_listed_twice() {
         let mut seen = std::collections::HashSet::new();
         for (path, body) in IMAGES {
-            assert!(png_size(body).is_some(), "{path} is not a PNG");
+            let font = path.ends_with(".woff2") && body.starts_with(b"wOF2");
+            assert!(font || png_size(body).is_some(), "{path} is neither a PNG nor a WOFF2 font");
             assert!(seen.insert(*path), "{path} is in the table twice");
             assert!(!ASSETS.iter().any(|(p, _)| p == path), "{path} is in both tables");
         }

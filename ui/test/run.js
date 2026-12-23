@@ -65,12 +65,14 @@ import { posToGain, gainToPos, gainLabel, UNITY, AudioGestures, ScrubGestures, a
 import {
   parseFrame,
   sheetWidthFor,
+  pictureWidthFor,
   HEADER_BYTES,
   PREVIEW_STREAM,
   SheetPainter,
   PicturePainter,
 } from "../client/frames.js";
 import { Store, programLabel } from "../client/store.js";
+import { programmeFeedWidth } from "../panels/multiview/programme-picture.js";
 import { SchemaForm } from "../client/schema-form.js";
 import { Client } from "../client/index.js";
 import { RpcError, CODES } from "../client/errors.js";
@@ -428,7 +430,22 @@ test("the sheet width asked for is the tile's real pixels, never more", () => {
   eq(sheetWidthFor(168, 4, 2), 1344);
   // Never below the floor or above the ceiling the protocol allows.
   eq(sheetWidthFor(40, 1, 1), 320);
-  eq(sheetWidthFor(1000, 4, 2), 1920);
+  eq(sheetWidthFor(1000, 4, 2), 2560);
+});
+
+test("a monitor picture is asked for at its device pixels, up to 1080p", () => {
+  eq(pictureWidthFor(700, 1), 700);
+  eq(pictureWidthFor(700, 2), 1400);
+  eq(pictureWidthFor(1300, 2), 1920);
+  eq(pictureWidthFor(100, 1), 320);
+  eq(pictureWidthFor(801, 1) % 2, 0);
+});
+
+test("the Programme monitor reads the programme feed only when its cell is too small", () => {
+  eq(programmeFeedWidth(1400, 1920, 2), 1400);
+  eq(programmeFeedWidth(900, 1920, 2), 0);
+  eq(programmeFeedWidth(1400, 0, 0), 0);
+  eq(programmeFeedWidth(2400, 2560, 3), 1920);
 });
 
 test("reattaching a visible canvas restores the latest picture immediately", () => {
