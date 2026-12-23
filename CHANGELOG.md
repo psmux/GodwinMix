@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+An encoder at any frame rate shows its picture, and a stream that never stops goes on past 49.7 days.
+
+* A channel stream slower than the canvas, such as 25 fps into a 30 fps canvas, had sound and no picture: the alert said the source was degraded and the log repeated "the feed pipeline failed: Internal data stream error". The shared feed only drops frames, so it could never raise 25 to 30, and the canvas rate after it refused anything slower. The feed now passes a rate at or below the canvas as it comes and drops anything above it, and each reader fills the gaps up to its own canvas as before. 23.976, 25, 29.97, 30, 50, 60 and a variable rate all reach the programme. `dev/ingest-rates.sh` checks it with a real publisher.
+
 ## 0.3.40 (2026-12-18)
 
 A channel's watch page now plays the fastest way the browser and the link allow, and viewers can pick another: Fast, WebRTC, LL-HLS or HLS. Measured glass to glass on a wired LAN: Fast 57 ms, WebRTC 67 ms, LL-HLS 0.64 s with 100 ms parts, HLS 3.1 s (`docs/explanation/delivery-latency.md`).
