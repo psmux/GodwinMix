@@ -4,7 +4,7 @@
 
 use super::super::Mixer;
 use crate::plugin::{Health, PluginState};
-use crate::state::{Event, Severity, SourceId};
+use crate::state::{Event, Severity};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use tracing::info;
@@ -54,7 +54,7 @@ impl Mixer {
             }
             let worth_telling = matches!(h.state, PluginState::Failed | PluginState::Degraded);
             if worth_telling && w.told != Some(h.state) {
-                alerts.push(health_alert(&id, &h));
+                alerts.push(health_alert(slot.input.config.name.as_deref().unwrap_or(id.as_str()), &h));
             }
             w.told = Some(h.state);
             if matches!(h.state, PluginState::Failed)
@@ -74,7 +74,8 @@ impl Mixer {
     }
 }
 
-fn health_alert(id: &SourceId, h: &Health) -> Event {
+/// `who` is the name a person gave the source, or its id when it has none.
+fn health_alert(who: &str, h: &Health) -> Event {
     let (severity, said) = match h.state {
         PluginState::Failed => (Severity::Error, "failing; it is restarted if it stays that way"),
         _ => (Severity::Warning, "degraded"),
@@ -82,7 +83,19 @@ fn health_alert(id: &SourceId, h: &Health) -> Event {
     let detail = h.detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default();
     Event::Alert {
         severity,
-        message: format!("{id} says it is {said}{detail}"),
+        message: format!("{who} says it is {said}{detail}"),
         action: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_alert_says_who_and_what_is_wrong() {
+        let h = Health { state: PluginState::Degraded, detail: Some("no picture".into()) };
+        let Event::Alert { message, .. } = health_alert("Front camera", &h) else { panic!("not an alert") };
+        assert_eq!(message, "Front camera says it is degraded: no picture");
     }
 }
