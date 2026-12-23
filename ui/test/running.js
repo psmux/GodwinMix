@@ -4,7 +4,7 @@
 // client, so nothing is sent anywhere.
 
 import {
-  runningThings, confirmWording, stopAllLabel, stopAllWording, summary, longestLive, platformName,
+  runningThings, confirmWording, stopAllLabel, stopAllWording, summary, longestLive, platformName, keptRunning,
 } from "../panels/header/running-model.js";
 import { ratesFrom, openRunning } from "../panels/header/running.js";
 import { bannerText, showBanner } from "../panels/header/banner.js";
@@ -59,6 +59,15 @@ const press = (root, text) => [...root.querySelectorAll("button")].find((b) => b
 export async function runningTests(test, eq, ok) {
   document.querySelectorAll(".still-running").forEach((b) => b.remove());
   try { sessionStorage.removeItem("gmx.running.answered"); } catch {}
+
+  test("the banner leaves out an encoder that was not coming in when a page was last open here", () => {
+    const now = 10_000_000;
+    const ingest = { key: "ingest:live", kind: "ingest", since_secs: 13 };
+    const out = { key: "output:yt", kind: "output", since_secs: 13 };
+    eq(keptRunning([ingest, out], 0, now), [out], "a first visit: the encoder is what the person came to see");
+    eq(keptRunning([ingest], now - 60_000, now), [], "it started after the last visit");
+    eq(keptRunning([ingest], now - 5_000, now), [ingest], "it was already coming in at the last visit and kept on");
+  });
 
   test("the model lists what streams, records and receives, and leaves out what is stopped", () => {
     const items = runningThings({ outputs: [YOUTUBE, RECORDING, STOPPED, NO_KEY] }, [CHANNEL], { youtube: 4400 }, 1000000 + 90000);

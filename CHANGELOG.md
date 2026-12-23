@@ -5,6 +5,7 @@
 An encoder at any frame rate shows its picture, and a stream that never stops goes on past 49.7 days.
 
 * A channel stream slower than the canvas, such as 25 fps into a 30 fps canvas, had sound and no picture: the alert said the source was degraded and the log repeated "the feed pipeline failed: Internal data stream error". The shared feed only drops frames, so it could never raise 25 to 30, and the canvas rate after it refused anything slower. The feed now passes a rate at or below the canvas as it comes and drops anything above it, and each reader fills the gaps up to its own canvas as before. 23.976, 25, 29.97, 30, 50, 60 and a variable rate all reach the programme. `dev/ingest-rates.sh` checks it with a real publisher.
+* The first time a browser opened the mixer while an encoder was already sending, it showed "Still receiving from before" with a red "See what is running" button, though nothing had been left running. A stream coming in now raises that banner only when it was already coming in the last time a page of this mixer was open in that browser; anything going out raises it as before.
 
 ## 0.3.40 (2026-12-18)
 
