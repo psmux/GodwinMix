@@ -81,4 +81,32 @@ mod tests {
         assert_eq!(nearest(ms(round - 10), at(5 * round + 20)), ms(5 * round - 10));
         assert_eq!(nearest(ms(500), at(3 * round)), ms(3 * round + 500));
     }
+
+    /// The real muxer and demuxer over a stream 49.7 days long, in steps of
+    /// 12 days until the clock is about to come round.
+    #[test]
+    fn a_pulled_stream_goes_on_past_the_wrap() {
+        gst::init().unwrap();
+        let line = "appsrc name=s format=time caps=\"audio/mpeg,mpegversion=1,layer=3,channels=2,rate=44100,parsed=true\" \
+                    ! m.audio flvmux name=m streamable=true ! flvdemux name=d d.audio ! appsink name=k sync=false";
+        let pipe = gst::parse::launch(line).unwrap().downcast::<gst::Pipeline>().unwrap();
+        carry_on(&pipe.by_name("d").unwrap());
+        let src = pipe.by_name("s").unwrap().downcast::<gstreamer_app::AppSrc>().unwrap();
+        let sink = pipe.by_name("k").unwrap().downcast::<gstreamer_app::AppSink>().unwrap();
+        pipe.set_state(gst::State::Playing).unwrap();
+        let round = 1u64 << 32;
+        let sent = [0, round / 4, round / 2, round / 4 * 3, round - 20, round, round + 20, round + 40];
+        for ms in sent {
+            let mut b = gst::Buffer::from_slice([0u8; 417]);
+            b.get_mut().unwrap().set_pts(gst::ClockTime::from_mseconds(ms));
+            src.push_buffer(b).unwrap();
+        }
+        src.end_of_stream().unwrap();
+        let mut came = Vec::new();
+        while let Some(s) = sink.try_pull_sample(gst::ClockTime::from_seconds(5)) {
+            came.extend(s.buffer().and_then(|b| b.pts()).map(|t| t.mseconds()));
+        }
+        pipe.set_state(gst::State::Null).unwrap();
+        assert_eq!(came, sent);
+    }
 }
