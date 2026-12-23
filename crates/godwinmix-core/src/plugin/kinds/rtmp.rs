@@ -92,6 +92,7 @@ impl Source for RtmpSource {
         // A short ingest queue decouples the network thread from decoding.
         let src_queue = gstutil::queue_time(&format!("{id}-ingest-q"), 2.0, false)?;
         let demux = make("flvdemux", &format!("{id}-demux"))?;
+        gstutil::flv_wrap::carry_on(&demux);
         let h264parse = make("h264parse", &format!("{id}-h264parse"))?;
         let decoder = make(ctx.backends.video_decode.element, &format!("{id}-vdec"))?;
         // A hardware decoder may hand out frames in GPU memory; the download

@@ -92,6 +92,7 @@ impl Remux {
         src.set_property("block", true);
 
         let demux = make("flvdemux", "demux")?;
+        gmx_netkit::flv_wrap::carry_on(&demux);
         let mux = make("matroskamux", "mux")?;
         mux.set_property("streamable", true);
         let sink = match &out {

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::hub::{Hub, Reader, Recv};
-use crate::media_tag::{MediaTag, TagKind};
+use crate::media_tag::{ahead, MediaTag, TagKind};
 use crate::transcode::input::{buffer, caps_for, framed};
 
 use super::show::Show;
@@ -104,7 +104,7 @@ impl Tap {
             return;
         }
         let Some(caps) = self.video_header.as_ref().and_then(caps_for) else { return };
-        let Some(buffer) = buffer(tag, tag.timestamp_ms) else { return };
+        let Some(buffer) = buffer(tag, 0) else { return };
         self.last_pick = now;
         pool.offer(Job::Picture { show: self.show.clone(), caps, buffer, jpeg: self.show.wants_jpeg(now) });
     }
@@ -122,7 +122,7 @@ impl Tap {
         // What the frames say they are: the AAC header is for AAC alone.
         let Some(coded) = sound::coded(&burst[0], self.audio_header.as_ref()) else { return };
         let base = burst[0].timestamp_ms;
-        let buffers = burst.iter().filter_map(|t| framed(t, base, coded.skip, 0)).collect();
+        let buffers = burst.iter().filter_map(|t| framed(t, ahead(t.timestamp_ms, base), coded.skip, 0)).collect();
         pool.offer(Job::Sound { show: self.show.clone(), caps: coded.caps, buffers });
     }
 }

@@ -67,3 +67,19 @@ fn the_main_comes_back_once_it_has_been_steady() {
     let last = *got.0.lock().unwrap().last().unwrap();
     assert_eq!((last.0, last.3), (540, 1));
 }
+
+#[test]
+fn both_sides_run_through_the_wrap_after_49_days_and_a_switch_still_follows_on() {
+    let got = Record::default();
+    let mut s = switch(got.clone());
+    let top = u32::MAX;
+    for ms in [top - 80, top - 40, top, 39, 79] {
+        s.tag(0, video(ms, true, false, 1));
+        s.tag(1, video(ms.wrapping_add(50), true, false, 2));
+    }
+    s.want = 1;
+    s.tag(1, video(200, true, false, 2));
+    s.tag(1, video(240, true, false, 2));
+    let times: Vec<_> = got.0.lock().unwrap().iter().map(|t| (t.0, t.3)).collect();
+    assert_eq!(times, [(top - 80, 1), (top - 40, 1), (top, 1), (39, 1), (79, 1), (119, 2), (159, 2)]);
+}

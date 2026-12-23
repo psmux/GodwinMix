@@ -24,7 +24,7 @@ use super::streamid::Route;
 use crate::channels::{Admit, Protocol, Table};
 use crate::gate::ChannelGate;
 use crate::hub::{Hub, Recv};
-use crate::media_tag::{MediaTag, TagKind};
+use crate::media_tag::{MediaTag, TagKind, Unwrapped};
 use crate::rtmp::Gate;
 use first::VideoFirst;
 use pipeline::launch;
@@ -97,10 +97,11 @@ fn run(lib: &'static Lib, sock: Socket, admit: &Admit, hub: &Hub, gone: Arc<Atom
     let (mut pipe, src, caps) = launch(lib, sock, has(TagKind::Audio), kinds, gone.clone())?;
     // From the earliest, so a sound frame held behind the pictures keeps its
     // place rather than all of them landing on zero.
-    let base = first.iter().map(|t| t.timestamp_ms).min().unwrap_or(0);
-    let push = |tags: Vec<MediaTag>| {
+    let mut clock = Unwrapped::default();
+    let base = first.iter().map(|t| clock.at(t.timestamp_ms)).min().unwrap_or(0);
+    let mut push = |tags: Vec<MediaTag>| {
         for tag in tags {
-            let ts = tag.timestamp_ms.saturating_sub(base);
+            let ts = (clock.at(tag.timestamp_ms) - base).max(0) as u32;
             let bytes = match tag.kind {
                 TagKind::Video => crate::flv::video(ts, &tag.payload),
                 TagKind::Audio => crate::flv::audio(ts, &tag.payload),

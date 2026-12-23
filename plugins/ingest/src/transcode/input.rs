@@ -76,8 +76,8 @@ impl Input {
         }
     }
 
-    /// One tag of the stream, with the session's first time `base`.
-    pub fn push(&self, tag: &MediaTag, base: u32) {
+    /// One tag of the stream, `at_ms` after the session's first.
+    pub fn push(&self, tag: &MediaTag, at_ms: i64) {
         let Some(feed) = self.feed(tag.kind, tag.track) else { return };
         let (src, skip) = {
             let mut f = lock(feed);
@@ -120,8 +120,8 @@ impl Input {
             (f.src.clone(), framed.filter(|_| !mpeg2).map(|c| c.skip))
         };
         let buffer = match skip {
-            Some(skip) => framed(tag, base, skip, 0),
-            None => buffer(tag, base),
+            Some(skip) => framed(tag, at_ms, skip, 0),
+            None => buffer(tag, at_ms),
         };
         if let (Some(src), Some(buffer)) = (src, buffer) {
             // Flushing means the decoder is being taken down; the tag is not
@@ -141,20 +141,19 @@ impl AsRef<[u8]> for Tail {
     }
 }
 
-pub(crate) fn buffer(tag: &MediaTag, base: u32) -> Option<gst::Buffer> {
+pub(crate) fn buffer(tag: &MediaTag, at_ms: i64) -> Option<gst::Buffer> {
     let (skip, cts) = match tag.kind {
         TagKind::Video => crate::eflv::frame(&tag.payload)?,
         _ => (2, 0),
     };
-    framed(tag, base, skip, cts)
+    framed(tag, at_ms, skip, cts)
 }
 
-/// One buffer of the body past `skip` bytes, at its time less `base`, its
+/// One buffer of the body past `skip` bytes, decoded at `dts` milliseconds, its
 /// picture `cts` milliseconds after its decode.
-pub(crate) fn framed(tag: &MediaTag, base: u32, skip: usize, cts: i32) -> Option<gst::Buffer> {
+pub(crate) fn framed(tag: &MediaTag, dts: i64, skip: usize, cts: i32) -> Option<gst::Buffer> {
     // A tag from before the session's first is from before the decoder's
     // zero, and is not wanted.
-    let dts = i64::from(tag.timestamp_ms) - i64::from(base);
     if dts < 0 {
         return None;
     }

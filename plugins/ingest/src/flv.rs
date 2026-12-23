@@ -212,3 +212,7 @@ mod tests {
         assert_eq!(out, video(0x0102_0304, &tag.payload));
     }
 }
+
+#[cfg(test)]
+#[path = "flv_wrap_tests.rs"]
+mod wrap_tests;

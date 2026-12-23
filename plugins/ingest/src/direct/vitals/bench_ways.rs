@@ -51,7 +51,7 @@ fn one_keyframe_each_way() {
         let Ok(mut chain) = super::super::chain::Chain::new(way, if way.contains(&"identity") { gst::Caps::new_any() } else { out() }) else { continue };
         let t0 = Instant::now();
         for _ in 0..50 {
-            if chain.run(&caps, vec![buffer(key, key.timestamp_ms).unwrap()]).is_empty() { eprintln!("BENCH   empty"); }
+            if chain.run(&caps, vec![buffer(key, 0).unwrap()]).is_empty() { eprintln!("BENCH   empty"); }
         }
         eprintln!("BENCH {way:?}: {:.1} ms a keyframe", t0.elapsed().as_secs_f64() * 1000.0 / 50.0);
     }

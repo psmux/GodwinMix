@@ -35,7 +35,7 @@ pub struct Session {
     sounds: Vec<u8>,
     ts: Option<Cutters>,
     /// The first tag's time: zero on this pipeline's clock.
-    base: u32,
+    base: i64,
 }
 
 pub(super) fn appsrc(caps: &gst::Caps) -> AppSrc {
@@ -52,7 +52,7 @@ impl Session {
     /// picture alone. MPEG-TS renditions are cut beside it when the output
     /// asks for them.
     /// A ladder's further rungs are `rungs`, their TS kept beside `main`'s.
-    pub fn start(stream: &Arc<Stream>, video: &gst::Caps, sounds: &[(u8, gst::Caps)], base: u32, named: &[Sound], rungs: &[String]) -> Result<Session, String> {
+    pub fn start(stream: &Arc<Stream>, video: &gst::Caps, sounds: &[(u8, gst::Caps)], base: i64, named: &[Sound], rungs: &[String]) -> Result<Session, String> {
         // The connection before this one is gone with its pipeline, so the
         // timestamps start again: every track marks the break alike.
         stream.restart();
@@ -133,9 +133,9 @@ impl Session {
 
 /// One frame as a buffer on the pipeline whose zero is relay time `base`.
 /// None for anything that is no frame, and for a frame from before zero.
-pub(super) fn buffer(tag: &Tag, read: &Read, base: u32) -> Option<gst::Buffer> {
+pub(super) fn buffer(tag: &Tag, read: &Read, base: i64) -> Option<gst::Buffer> {
     let Read::Frame { skip, cts, key } = *read else { return None };
-    let dts = i64::from(tag.ms) - i64::from(base);
+    let dts = tag.ms - base;
     if tag.body.len() <= skip || dts < 0 {
         return None;
     }

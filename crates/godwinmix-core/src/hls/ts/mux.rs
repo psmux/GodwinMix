@@ -16,7 +16,7 @@ use bytes::Bytes;
 
 const BASE: u64 = 126_000;
 const PCR_LEAD: u64 = 63_000;
-const PSI_MS: u32 = 400;
+const PSI_MS: i64 = 400;
 const WRAP: u64 = 1 << 33;
 const AAC: u8 = 0x0f;
 
@@ -39,11 +39,17 @@ pub enum UnitKind {
 #[derive(Debug, Clone)]
 pub struct Unit {
     pub kind: UnitKind,
-    /// Decode time in ms on the input's own timeline.
-    pub ms: u32,
+    /// Decode time in ms on the input's own timeline, carried on past the
+    /// 32 bits its tags have.
+    pub ms: i64,
     pub cts_ms: i32,
     pub key: bool,
     pub data: Bytes,
+}
+
+/// A time in ms as a 90 kHz stamp, modulo its 33 bits.
+fn stamp(ms: i64) -> u64 {
+    (ms * 90 + BASE as i64).rem_euclid(WRAP as i64) as u64
 }
 
 impl Unit {
@@ -57,7 +63,7 @@ pub struct Muxer {
     video: Option<VideoConfig>,
     audio: Option<AudioConfig>,
     cc: [Counter; 4],
-    psi_at: Option<u32>,
+    psi_at: Option<i64>,
     announced: (Option<u8>, Option<u8>),
     version: u8,
     clocks: [Forward; 2],
@@ -76,7 +82,7 @@ impl Muxer {
     }
 
     /// PAT and PMT now, whatever is due: the start of a segment of sound.
-    pub fn tables(&mut self, ms: u32, out: &mut Vec<u8>) {
+    pub fn tables(&mut self, ms: i64, out: &mut Vec<u8>) {
         let video = self.video.as_ref().map(VideoConfig::stream_type);
         let audio = self.audio.map(|_| AAC);
         if self.psi_at.is_some() && self.announced != (video, audio) {
@@ -88,8 +94,8 @@ impl Muxer {
         self.psi_at = Some(ms);
     }
 
-    fn due(&self, ms: u32) -> bool {
-        self.psi_at.is_none_or(|at| ms.wrapping_sub(at) >= PSI_MS)
+    fn due(&self, ms: i64) -> bool {
+        self.psi_at.is_none_or(|at| !(0..PSI_MS).contains(&(ms - at)))
     }
 
     fn video_frame(&mut self, u: &Unit, out: &mut Vec<u8>) {
@@ -98,7 +104,7 @@ impl Muxer {
         if key || self.due(u.ms) {
             self.tables(u.ms, out);
         }
-        let dts = self.clocks[0].next((u64::from(u.ms) * 90 + BASE) % WRAP);
+        let dts = self.clocks[0].next(stamp(u.ms));
         let pts = (dts as i64 + i64::from(u.cts_ms.max(0)) * 90).rem_euclid(WRAP as i64) as u64;
         let mut pes = packet::pes(0xe0, pts, (pts != dts).then_some(dts), au.len());
         pes.extend_from_slice(&au);
@@ -115,7 +121,7 @@ impl Muxer {
             // Nothing before the first picture: a receiver starts there.
             return;
         }
-        let pts = self.clocks[1].next((u64::from(u.ms) * 90 + BASE) % WRAP);
+        let pts = self.clocks[1].next(stamp(u.ms));
         let mut pes = packet::pes(0xc0, pts, None, u.data.len() + 7);
         pes.extend_from_slice(&config.adts(u.data.len()));
         pes.extend_from_slice(&u.data);

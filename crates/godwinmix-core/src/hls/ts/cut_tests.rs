@@ -11,7 +11,7 @@ use bytes::Bytes;
 
 const AVCC: [u8; 15] = [1, 0x64, 0, 0x1f, 0xff, 0xe1, 0, 2, 0x67, 0xaa, 1, 0, 2, 0x68, 0xbb];
 
-fn unit(kind: UnitKind, ms: u32, key: bool, data: &'static [u8]) -> Unit {
+fn unit(kind: UnitKind, ms: i64, key: bool, data: &'static [u8]) -> Unit {
     Unit { kind, ms, cts_ms: 0, key, data: Bytes::from_static(data) }
 }
 
@@ -45,13 +45,13 @@ fn run() -> (Arc<Stream>, Arc<TsTrack>, Arc<TsTrack>) {
     m.push(unit(UnitKind::AvcConfig, 5000, false, &AVCC));
     m.push(unit(UnitKind::AacConfig, 5000, false, &[0x11, 0x90]));
     a.push(unit(UnitKind::AacConfig, 5000, false, &[0x11, 0x90]));
-    for t in (0..10_000u32).step_by(20) {
+    for t in (0..10_000i64).step_by(20) {
         if t % 40 == 0 {
             let key = t % 1000 == 0;
             m.push(unit(UnitKind::Video, 5000 + t, key, if key { &[0, 0, 0, 3, 0x65, 1, 2] } else { &[0, 0, 0, 3, 0x41, 1, 2] }));
             if key && t % 2000 == 0 && t > 0 {
                 // The muxer has the keyframe that ends the segment before.
-                picture(&v, u64::from(t) - 2000, 2000);
+                picture(&v, t as u64 - 2000, 2000);
             }
         }
         m.push(unit(UnitKind::Audio, 5000 + t, false, &[0x21, 0x10, 0x04]));
@@ -124,13 +124,13 @@ fn sound_arriving_late_does_not_cost_a_waiting_keyframe_its_cut() {
         }
         if let Some(f) = frame {
             let key = f % 50 == 0;
-            m.push(unit(UnitKind::Video, t, key, if key { &[0, 0, 0, 3, 0x65, 1, 2] } else { &[0, 0, 0, 3, 0x41, 1, 2] }));
+            m.push(unit(UnitKind::Video, i64::from(t), key, if key { &[0, 0, 0, 3, 0x65, 1, 2] } else { &[0, 0, 0, 3, 0x41, 1, 2] }));
             if key {
                 due = last_key.map(|k| (arrival + 60, k, t));
                 last_key = Some(t);
             }
         } else {
-            m.push(unit(UnitKind::Audio, t, false, &[0x21, 0x10, 0x04]));
+            m.push(unit(UnitKind::Audio, i64::from(t), false, &[0x21, 0x10, 0x04]));
         }
     }
     let (entries, _) = main.listing();

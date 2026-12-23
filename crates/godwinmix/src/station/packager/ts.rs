@@ -28,7 +28,7 @@ impl Cutters {
     /// caps), on the pipeline whose zero is tag time `base`. `named` is
     /// what the input says of each track.
     /// A ladder's further rungs' TS, `rungs`, is kept beside it.
-    pub fn new(stream: &Arc<Stream>, video: &gst::Caps, sounds: &[(u8, gst::Caps)], base: u32, named: &[Sound], rungs: &[String]) -> Cutters {
+    pub fn new(stream: &Arc<Stream>, video: &gst::Caps, sounds: &[(u8, gst::Caps)], base: i64, named: &[Sound], rungs: &[String]) -> Cutters {
         let main = stream.add_ts(ts::MAIN, None);
         let mut main_cut = TsCut::new(stream, main.clone(), base);
         // The headers came before the pipeline was built: hand them on now.
@@ -67,7 +67,7 @@ impl Cutters {
 
     /// A ladder's further rung `id`: its picture with the first sound, the
     /// one rendition it has. The other sounds are the first rung's.
-    pub fn rung(stream: &Arc<Stream>, id: &str, video: &gst::Caps, sounds: &[(u8, gst::Caps)], base: u32) -> Cutters {
+    pub fn rung(stream: &Arc<Stream>, id: &str, video: &gst::Caps, sounds: &[(u8, gst::Caps)], base: i64) -> Cutters {
         let mut cut = TsCut::following(stream, stream.add_ts(id, None), base, id);
         let hevc = video.structure(0).is_some_and(|s| s.name() == "video/x-h265");
         cut.extend(config(video, if hevc { UnitKind::HevcConfig } else { UnitKind::AvcConfig }));

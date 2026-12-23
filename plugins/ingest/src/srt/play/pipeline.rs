@@ -22,6 +22,7 @@ pub fn launch(lib: &'static Lib, sock: Socket, audio: bool, kinds: usize, gone: 
     let mut pipe = Pipe::launch(&description)?;
     let mux = pipe.by_name("mux").ok_or("no muxer")?;
     let caps = CapsGate::hold(&mux, kinds);
+    gmx_netkit::flv_wrap::carry_on(&pipe.by_name("d").ok_or("no demuxer")?);
     crate::restream::ts_video::video_by_codec(pipe.pipeline());
     let src: AppSrc = pipe.by_name("in").and_then(|e| e.downcast().ok()).ok_or("no appsrc")?;
     let out: AppSink = pipe.by_name("out").and_then(|e| e.downcast().ok()).ok_or("no appsink")?;

@@ -24,7 +24,7 @@ use super::router::{Output, Router};
 use super::sink::Route;
 use super::spec::NodeSpec;
 use crate::hub::{Hub, Recv};
-use crate::media_tag::TagKind;
+use crate::media_tag::{TagKind, Unwrapped};
 
 const LOOK: Duration = Duration::from_millis(250);
 
@@ -119,7 +119,7 @@ fn run(s: &Shared, stop: &AtomicBool, hub: &Hub, app: &str, stream: &str) {
     while !stop.load(Ordering::Relaxed) {
         // Every track: a rendition may convert each sound track.
         let reader = hub.subscribe_all(app, stream);
-        let mut base: Option<u32> = None;
+        let (mut base, mut clock) = (None, Unwrapped::default());
         let mut looked = Instant::now();
         loop {
             let tag = match reader.recv_timeout(LOOK) {
@@ -139,12 +139,13 @@ fn run(s: &Shared, stop: &AtomicBool, hub: &Hub, app: &str, stream: &str) {
                 begin(s);
             }
             let header = tag.sequence_header || tag.kind == TagKind::Script;
+            let at = clock.at(tag.timestamp_ms);
             if base.is_none() && !header {
-                base = Some(tag.timestamp_ms);
+                base = Some(at);
                 s.router.set_base(tag.timestamp_ms);
                 s.router.start();
             }
-            s.input.push(&tag, base.unwrap_or(tag.timestamp_ms));
+            s.input.push(&tag, at - base.unwrap_or(at));
             s.router.source(stream, tag);
         }
         // The publisher left, or the stream is no longer converted.

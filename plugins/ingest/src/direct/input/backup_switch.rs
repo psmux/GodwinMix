@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::super::super::Sink;
 use super::super::stats::InputStats;
-use crate::media_tag::{MediaTag, TagKind};
+use crate::media_tag::{MediaTag, TagKind, Unwrapped};
 
 #[derive(Default)]
 pub struct Leg {
@@ -16,6 +16,8 @@ pub struct Leg {
     pub video_header: Option<MediaTag>,
     pub audio_header: Option<MediaTag>,
     pub offset: i64,
+    /// Its own times, past their 32 bit wrap.
+    pub clock: Unwrapped,
     pub stats: InputStats,
 }
 
@@ -31,6 +33,7 @@ pub struct Switch {
 impl Switch {
     pub fn tag(&mut self, side: usize, tag: MediaTag) {
         let leg = &mut self.legs[side];
+        let at = leg.clock.at(tag.timestamp_ms);
         match tag.kind {
             TagKind::Video if tag.sequence_header => leg.video_header = Some(tag.clone()),
             TagKind::Audio if tag.sequence_header => leg.audio_header = Some(tag.clone()),
@@ -50,22 +53,24 @@ impl Switch {
             if self.want != side || !can_cut {
                 return;
             }
-            self.cut_to(side, tag.timestamp_ms);
+            self.cut_to(side, at);
         }
-        self.send(side, tag);
+        self.send(side, tag, at);
     }
 
     /// Make `side` the one handed on, its headers first.
-    fn cut_to(&mut self, side: usize, at_ms: u32) {
+    fn cut_to(&mut self, side: usize, at_ms: i64) {
         self.active = side;
-        self.legs[side].offset = self.end_ms + 40 - i64::from(at_ms);
+        self.legs[side].offset = self.end_ms + 40 - at_ms;
         for header in [self.legs[side].video_header.clone(), self.legs[side].audio_header.clone()].into_iter().flatten() {
-            self.send(side, MediaTag { timestamp_ms: at_ms, ..header });
+            self.send(side, header, at_ms);
         }
     }
 
-    fn send(&mut self, side: usize, mut tag: MediaTag) {
-        let ms = (i64::from(tag.timestamp_ms) + self.legs[side].offset).max(0);
+    /// Hand on a tag whose time on its own side is `at_ms`. What goes out
+    /// wraps at 32 bits, as every tag's time does.
+    fn send(&mut self, side: usize, mut tag: MediaTag, at_ms: i64) {
+        let ms = (at_ms + self.legs[side].offset).max(0);
         self.end_ms = self.end_ms.max(ms);
         tag.timestamp_ms = ms as u32;
         self.out.tag(tag);

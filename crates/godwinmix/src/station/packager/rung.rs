@@ -24,22 +24,22 @@ use gstreamer_app::AppSrc;
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The first rung's zero: which start of its pipeline, and the relay time
-/// that start is zero at. None before it has started.
+/// that start is zero at, with when that was. None before it has started.
 #[derive(Default)]
-pub struct Zero(Mutex<Option<(u64, u32)>>);
+pub struct Zero(Mutex<Option<(u64, i64, Instant)>>);
 
 impl Zero {
     /// The first rung started again, at relay time `base`.
-    pub fn moved(&self, base: u32) {
+    pub fn moved(&self, base: i64) {
         let mut z = self.0.lock();
-        let next = z.map_or(1, |(n, _)| n + 1);
-        *z = Some((next, base));
+        let next = z.map_or(1, |(n, ..)| n + 1);
+        *z = Some((next, base, Instant::now()));
     }
 
-    fn now(&self) -> Option<(u64, u32)> {
+    fn now(&self) -> Option<(u64, i64, Instant)> {
         *self.0.lock()
     }
 }
@@ -61,8 +61,8 @@ pub fn run(rung: &super::wire::Rung, stream: &Arc<Stream>, zero: &Zero, stop: &A
         if matches!(end, End::Stopped) {
             return;
         }
-        let until = std::time::Instant::now() + Duration::from_secs(1);
-        while !stop.load(Ordering::Relaxed) && std::time::Instant::now() < until {
+        let until = Instant::now() + Duration::from_secs(1);
+        while !stop.load(Ordering::Relaxed) && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(50));
         }
     }
@@ -82,7 +82,7 @@ fn follow(mut reader: flv::Reader, id: &str, stream: &Arc<Stream>, zero: &Zero, 
         if stop.load(Ordering::Relaxed) {
             return End::Stopped;
         }
-        let tag = match reader.ready(Duration::from_secs(30), stop).and_then(|go| go.then(|| reader.next()).transpose()) {
+        let mut tag = match reader.ready(Duration::from_secs(30), stop).and_then(|go| go.then(|| reader.next()).transpose()) {
             Ok(Some(t)) => t,
             Ok(None) => return End::Stopped,
             Err(_) => return End::Again,
@@ -93,7 +93,7 @@ fn follow(mut reader: flv::Reader, id: &str, stream: &Arc<Stream>, zero: &Zero, 
             _ => continue,
         };
         let gen = zero.now();
-        if let (Some((was, _)), Some((now, _))) = (&at.running, gen) {
+        if let (Some((was, _)), Some((now, ..))) = (&at.running, gen) {
             if *was != now {
                 return End::Again;
             }
@@ -107,7 +107,10 @@ fn follow(mut reader: flv::Reader, id: &str, stream: &Arc<Stream>, zero: &Zero, 
             }
             (Read::Header(c), Kind::Audio) => at.sound = Some(c.clone()),
             (Read::Frame { key: true, .. }, Kind::Video) if at.running.is_none() => {
-                let (Some(video), Some((n, base))) = (at.video.as_ref(), gen) else { continue };
+                let (Some(video), Some((n, base, since))) = (at.video.as_ref(), gen) else { continue };
+                // The first rung may have been up for longer than the relay's
+                // 32 bit clock takes to come round.
+                reader.align(&mut tag, base + since.elapsed().as_millis() as i64);
                 // From the first rung's own first keyframe on, never before.
                 if tag.ms < base {
                     continue;
@@ -131,11 +134,11 @@ struct Pipeline {
     pipeline: gst::Pipeline,
     video: AppSrc,
     ts: Option<ts::Cutters>,
-    base: u32,
+    base: i64,
 }
 
 impl Pipeline {
-    fn start(id: &str, stream: &Arc<Stream>, video: &gst::Caps, sound: Option<&gst::Caps>, base: u32) -> Result<Pipeline, String> {
+    fn start(id: &str, stream: &Arc<Stream>, video: &gst::Caps, sound: Option<&gst::Caps>, base: i64) -> Result<Pipeline, String> {
         let pipeline = gst::Pipeline::with_name(&format!("hls-{}-{id}", stream.id));
         let src = super::session::appsrc(video);
         pipeline.add(&src).map_err(|e| e.to_string())?;

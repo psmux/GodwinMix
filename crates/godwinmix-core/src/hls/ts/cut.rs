@@ -41,7 +41,7 @@ pub struct TsCut {
     picture: Option<String>,
     mux: Muxer,
     /// The tag time at zero running time on the CMAF pipeline.
-    base: u32,
+    base: i64,
     min_ns: u64,
     hold_ms: u32,
     queue: VecDeque<Unit>,
@@ -50,7 +50,7 @@ pub struct TsCut {
 }
 
 impl TsCut {
-    pub fn new(stream: &Arc<Stream>, track: Arc<TsTrack>, base: u32) -> TsCut {
+    pub fn new(stream: &Arc<Stream>, track: Arc<TsTrack>, base: i64) -> TsCut {
         let (p, alone) = (stream.params, track.sound.is_some());
         let (hold_ms, min_ns, stream) = ((p.window_s * 1000).max(4 * p.segment_ms), p.mux_durations().0, Arc::downgrade(stream));
         TsCut { stream, track, alone, picture: None, mux: Muxer::default(), base, min_ns, hold_ms, queue: VecDeque::new(), open: None, last_len: 0 }
@@ -59,7 +59,7 @@ impl TsCut {
     /// A ladder's further picture with the first sound: cut where its own
     /// CMAF track `picture` is cut, since its encoder's keyframes need not
     /// fall where the first picture's do.
-    pub fn following(stream: &Arc<Stream>, track: Arc<TsTrack>, base: u32, picture: &str) -> TsCut {
+    pub fn following(stream: &Arc<Stream>, track: Arc<TsTrack>, base: i64, picture: &str) -> TsCut {
         TsCut { picture: Some(picture.to_string()), ..TsCut::new(stream, track, base) }
     }
 }
@@ -143,7 +143,7 @@ impl TsCut {
 
     /// A frame's presentation time on the CMAF pipeline's running time.
     fn running_ns(&self, u: &Unit) -> Option<u64> {
-        let ms = i64::from(u.ms) - i64::from(self.base) + i64::from(u.cts_ms.max(0));
+        let ms = u.ms - self.base + i64::from(u.cts_ms.max(0));
         (ms >= 0).then(|| ms as u64 * MS)
     }
 
@@ -156,7 +156,7 @@ impl TsCut {
 /// was dropped, and a TS segment ran on for a minute.
 pub(super) fn span(queue: &VecDeque<Unit>) -> u32 {
     let Some(front) = queue.front() else { return 0 };
-    queue.iter().map(|u| u.ms.saturating_sub(front.ms)).max().unwrap_or(0)
+    queue.iter().map(|u| (u.ms - front.ms).max(0)).max().unwrap_or(0) as u32
 }
 
 #[cfg(test)]

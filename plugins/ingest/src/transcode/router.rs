@@ -21,7 +21,7 @@ use serde_json::Value;
 use super::meta::metadata;
 use super::sink::Route;
 use crate::hub::{Hub, Publication};
-use crate::media_tag::{MediaTag, TagKind};
+use crate::media_tag::{ahead, MediaTag, TagKind};
 
 /// One pair a destination wants.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,9 +52,20 @@ fn numbered(tag: &MediaTag, n: u8) -> MediaTag {
 struct Open {
     output: Output,
     publication: Publication,
-    /// The time of the keyframe it started on.
-    started: Option<u32>,
+    started: Started,
 }
+
+/// Where a pair's picture began, so that no sound from before it goes out.
+enum Started {
+    Not,
+    /// At the keyframe of this time.
+    At(u32),
+    /// `SETTLED_MS` ago or more: no sound is that late, and the first time
+    /// would read as ahead again once the 32 bit clock is half way round.
+    Long,
+}
+
+const SETTLED_MS: i64 = 60_000;
 
 #[derive(Default)]
 pub(super) struct Inner {
@@ -166,7 +177,7 @@ impl Router {
                     publication.push(numbered(h, n));
                 }
             }
-            inner.open.push(Open { output, publication, started: None });
+            inner.open.push(Open { output, publication, started: Started::Not });
         }
     }
 
@@ -204,13 +215,22 @@ impl Route for Router {
             if tag.sequence_header {
                 o.publication.push(numbered(&tag, n));
             } else if video {
-                if o.started.is_none() && (!tag.keyframe || !sound_ready(&o.output, &encodes, &headers)) {
+                if matches!(o.started, Started::Not) && (!tag.keyframe || !sound_ready(&o.output, &encodes, &headers)) {
                     continue;
                 }
-                o.started.get_or_insert(tag.timestamp_ms);
+                o.started = match o.started {
+                    Started::Not => Started::At(tag.timestamp_ms),
+                    Started::At(at) if ahead(tag.timestamp_ms, at) < SETTLED_MS => Started::At(at),
+                    _ => Started::Long,
+                };
                 o.publication.push(tag.clone());
             } else if audio {
-                let late = o.output.video.is_some() && o.started.is_none_or(|at| tag.timestamp_ms < at);
+                let late = o.output.video.is_some()
+                    && match o.started {
+                        Started::Not => true,
+                        Started::At(at) => ahead(tag.timestamp_ms, at) < 0,
+                        Started::Long => false,
+                    };
                 if !late {
                     o.publication.push(numbered(&tag, n));
                 }
@@ -229,3 +249,7 @@ impl Route for Router {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "router_tests.rs"]
+mod tests;

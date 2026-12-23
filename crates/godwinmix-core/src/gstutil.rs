@@ -14,6 +14,7 @@ use tracing::{debug, error, warn};
 
 pub mod backstop;
 pub mod decode_time;
+pub mod flv_wrap;
 
 pub fn make(factory: &str, name: &str) -> Result<gst::Element> {
     gst::ElementFactory::make(factory)

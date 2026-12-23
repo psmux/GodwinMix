@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use super::stats::InputStats;
 use crate::codec;
-use crate::media_tag::{MediaTag, TagKind};
+use crate::media_tag::{ahead, MediaTag, TagKind};
 
 /// Two frames further apart than this on the stream's clock are either side
 /// of a stall or a restarted sender. A rate is not measured across one: the
@@ -116,7 +116,7 @@ impl Meter {
     /// has no rate and the keyframe interval starts again.
     fn stall(&mut self, ts: u32) {
         let Some(last) = self.last_ts.replace(ts) else { return };
-        let gap = ts.saturating_sub(last);
+        let gap = ahead(ts, last).max(0) as u32;
         let before = std::mem::replace(&mut self.last_gap, gap);
         let jumped = before > 0 && gap > JUMP_MS && gap > before * JUMP_TIMES;
         if gap > STALL_MS || jumped {
@@ -148,8 +148,8 @@ impl Meter {
             self.kbps = (self.bytes as f64 * 8.0 / 1000.0 / secs).round() as u32;
             let stalled = std::mem::take(&mut self.stalled);
             self.fps = match self.span.take() {
-                Some((first, last)) if last > first && self.frames > 1 && !stalled => {
-                    (f64::from(self.frames - 1) * 1000.0 / f64::from(last - first) * 100.0).round() / 100.0
+                Some((first, last)) if ahead(last, first) > 0 && self.frames > 1 && !stalled => {
+                    (f64::from(self.frames - 1) * 1000.0 / ahead(last, first) as f64 * 100.0).round() / 100.0
                 }
                 _ => 0.0,
             };

@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use godwinmix_protocol::destination::DestinationState as S;
 
-use crate::media_tag::{MediaTag, TagKind};
+use crate::media_tag::{MediaTag, TagKind, Unwrapped};
 
 use super::board::Board;
 use super::link::{self, Failure, Link};
@@ -154,7 +154,7 @@ impl Sender {
             }
         }
         let mut need_key = self.pre.video.is_some();
-        let (mut base, mut polled) = (None, Instant::now());
+        let (mut base, mut clock, mut polled) = (None, Unwrapped::default(), Instant::now());
         loop {
             if self.stopped() {
                 link.close();
@@ -185,11 +185,17 @@ impl Sender {
                 }
                 need_key = false;
             }
-            let at = *base.get_or_insert(tag.timestamp_ms);
-            match link.send(&tag, tag.timestamp_ms.saturating_sub(at)) {
+            let at = clock.at(tag.timestamp_ms);
+            // From zero at the link's first tag. It wraps at 32 bits on a
+            // link up for 49.7 days, which RTMP and MPEG-TS both allow for.
+            match link.send(&tag, (at - *base.get_or_insert(at)).max(0) as u32) {
                 Ok(n) => self.board.sent(n),
                 Err(f) => return End::Lost(f),
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "run_tests.rs"]
+mod tests;
